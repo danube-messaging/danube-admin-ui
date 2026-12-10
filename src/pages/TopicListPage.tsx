@@ -1,4 +1,4 @@
-import { Alert, Box, Tooltip, Typography, Chip, IconButton, Button } from '@mui/material';
+import { Alert, Box, Tooltip, Chip, IconButton, Button, Link } from '@mui/material';
 import { DataGrid, type GridColDef, GridToolbarContainer, GridToolbarQuickFilter, GridToolbarColumnsButton, type GridRenderCellParams, type GridRowParams } from '@mui/x-data-grid';
 import DeleteIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import AddIcon from '@mui/icons-material/AddOutlined';
@@ -6,9 +6,10 @@ import MoveIcon from '@mui/icons-material/DriveFileMoveOutlined';
 import TopicIcon from '@mui/icons-material/TopicOutlined';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useTopicsList, type TopicRow } from '../features/topics/api';
 import { useTopicActions } from '../features/topics/TopicsActions';
+import { PageHeader } from '../components/common/PageHeader';
 
 import { SkeletonTable } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
@@ -40,7 +41,22 @@ export const TopicListPage: React.FC = () => {
   };
 
   const columns: GridColDef<TopicRow>[] = [
-    { field: 'broker_id', headerName: 'Broker ID', flex: 1, minWidth: 220 },
+    {
+      field: 'broker_id',
+      headerName: 'Broker ID',
+      width: 180,
+      renderCell: (params: GridRenderCellParams<TopicRow>) => (
+        <Link
+          component={RouterLink}
+          to={`/brokers/${params.row.broker_id}`}
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          underline="hover"
+          sx={{ fontFamily: 'monospace', fontWeight: 600 }}
+        >
+          Broker {params.row.broker_id}
+        </Link>
+      ),
+    },
     { field: 'name', headerName: 'Topic Name', flex: 1, minWidth: 260 },
     {
       field: 'delivery',
@@ -123,31 +139,17 @@ export const TopicListPage: React.FC = () => {
         </Box>
       )}
 
-      <Box display="flex" alignItems="center" justifyContent="space-between" mb={3}>
-        <Box display="flex" alignItems="center" gap={1.5}>
-          <TopicIcon color="primary" sx={{ fontSize: 32 }} />
-          <Typography variant="h4" sx={{ fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
-            Topics
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => openCreateDialog()}
-          sx={{
-            borderRadius: 2,
-            textTransform: 'none',
-            fontWeight: 600,
-            px: 3,
-            boxShadow: 'none',
-            '&:hover': {
-              boxShadow: 'none',
-            },
-          }}
-        >
-          Create Topic
-        </Button>
-      </Box>
+      <PageHeader
+        title="Topics"
+        subtitle="Cluster-wide topics across active brokers"
+        icon={<TopicIcon />}
+        badges={<Chip size="small" variant="outlined" label={`${rows.length} Total`} />}
+        actions={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => openCreateDialog()}>
+            Create Topic
+          </Button>
+        }
+      />
 
       <Box sx={{ width: '100%' }}>
         <DataGrid<TopicRow>

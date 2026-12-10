@@ -8,6 +8,7 @@ import TagIcon from '@mui/icons-material/LocalOfferOutlined';
 import { useSchemasList, type SchemaSummary } from '../features/schemas/api';
 import { SkeletonTable } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const SchemasPage: React.FC = () => {
   const navigate = useNavigate();
@@ -159,10 +160,12 @@ export const SchemasPage: React.FC = () => {
 
   return (
     <Box>
-      <Box display="flex" alignItems="center" gap={1.5} mb={3}>
-        <SchemaIcon color="primary" sx={{ fontSize: 32 }} />
-        <Typography variant="h4" fontWeight="600">Schema Registry</Typography>
-      </Box>
+      <PageHeader
+        title="Schema Registry"
+        subtitle="Centralized schema subjects, compatibility rules, and version history"
+        icon={<SchemaIcon />}
+        badges={<Chip size="small" variant="outlined" label={`${subjects.length} Subjects`} />}
+      />
 
       <Card variant="outlined" sx={{ mb: 3, background: 'linear-gradient(135deg, rgba(25, 118, 210, 0.05) 0%, rgba(25, 118, 210, 0.01) 100%)' }}>
         <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>

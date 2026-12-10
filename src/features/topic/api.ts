@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetcher } from '../../lib/api';
+import { useRefresh } from '../../app/RefreshContext';
 
 export interface SubscriptionFailurePolicy {
   max_redelivery_count: number;
@@ -19,33 +20,70 @@ export interface SubscriptionDetail {
 
 export interface Topic {
   name: string;
+  broker_id: string;
+  delivery: string;
   schema_subject?: string;
   schema_id?: number;
   schema_version?: number;
   schema_type?: string;
   compatibility_mode?: string;
+  intent?: string;
+  validation_policy?: string;
+  payload_validation?: boolean;
   subscriptions: SubscriptionDetail[];
 }
 
+export interface ReliableTopicMetrics {
+  wal_append_total: number;
+  wal_append_bytes_total: number;
+  wal_flush_total: number;
+  wal_flush_latency_ms_p50: number;
+  wal_flush_latency_ms_p95: number;
+  wal_flush_latency_ms_p99: number;
+  cloud_upload_bytes_total: number;
+  cloud_upload_objects_total: number;
+}
+
 export interface TopicMetrics {
-  msg_in_total: number;
-  msg_out_total: number;
-  msg_backlog: number;
-  storage_bytes: number;
-  producers: number;
-  consumers: number;
-  publish_rate_1m: number;
-  dispatch_rate_1m: number;
+  core: {
+    msg_in_total: number;
+    msg_out_total: number;
+    bytes_in_total: number;
+    bytes_out_total: number;
+  };
+  active: {
+    producers: number;
+    consumers: number;
+    subscriptions: number;
+  };
+  rates: {
+    publish_rate_1m: number;
+    dispatch_rate_1m: number;
+  };
+  quality: {
+    send_ok_total: number;
+    send_error_total: number;
+    send_error_by_code: [string, number][];
+  };
+  latency_size: {
+    send_latency_ms_p50: number;
+    send_latency_ms_p95: number;
+    send_latency_ms_p99: number;
+    msg_size_bytes_avg: number;
+  };
+  reliable?: ReliableTopicMetrics | null;
 }
 
 export interface TopicPageData {
   timestamp: string;
+  telemetry_source: string;
   topic: Topic;
   metrics: TopicMetrics;
   errors: string[];
 }
 
 export const useTopicPage = (topicName: string | undefined) => {
+  const { refreshIntervalMs } = useRefresh();
   return useQuery<TopicPageData>({
     queryKey: ['topic', topicName],
     queryFn: () => {
@@ -55,7 +93,7 @@ export const useTopicPage = (topicName: string | undefined) => {
       return fetcher<TopicPageData>(`/ui/v1/topics/${encodeURIComponent(topicName)}`);
     },
     enabled: !!topicName,
-    refetchInterval: 5000,
-    staleTime: 3000,
+    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
+    staleTime: 2500,
   });
 };

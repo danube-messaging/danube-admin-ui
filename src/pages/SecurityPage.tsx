@@ -38,6 +38,8 @@ import SecurityIcon from '@mui/icons-material/ShieldOutlined';
 import { useRoles, useBindings, useRoleAction, useBindingAction } from '../features/cluster/securityApi';
 import { SkeletonNamespacesPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
+import { PageHeader } from '../components/common/PageHeader';
+import { useToast } from '../components/common/ToastContext';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -72,6 +74,7 @@ const AVAILABLE_PERMISSIONS = [
 ];
 
 export const SecurityPage: React.FC = () => {
+  const { showToast } = useToast();
   const [tabValue, setTabValue] = useState(0);
 
   // Queries
@@ -166,6 +169,7 @@ export const SecurityPage: React.FC = () => {
       setCreateRoleOpen(false);
       setRoleName('');
       setSelectedPermissions([]);
+      showToast(`Role "${roleName.trim()}" created`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setRoleFormError(msg);
@@ -208,6 +212,7 @@ export const SecurityPage: React.FC = () => {
       setPrincipalName('');
       setBindingResource('');
       setBindingRoles([]);
+      showToast(`Binding "${bindingId.trim()}" created`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setBindingFormError(msg);
@@ -237,11 +242,15 @@ export const SecurityPage: React.FC = () => {
           resource: deleteTarget.resource,
         });
       }
+      showToast(
+        `${deleteTarget.type === 'role' ? 'Role' : 'Binding'} "${deleteTarget.id}" deleted`,
+        'success'
+      );
       setDeleteConfirmOpen(false);
       setDeleteTarget(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      alert(msg);
+      showToast(msg, 'error');
     }
   };
 
@@ -253,38 +262,26 @@ export const SecurityPage: React.FC = () => {
 
   return (
     <Box>
-      {/* Header */}
-      <Box display="flex" alignItems="center" justifyContent="space-between" mb={3}>
-        <Box display="flex" alignItems="center" gap={1.5}>
-          <SecurityIcon color="primary" sx={{ fontSize: 32 }} />
-          <Typography variant="h4" sx={{ fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
-            Security & RBAC
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => {
-            if (tabValue === 0) {
-              setCreateRoleOpen(true);
-            } else {
-              setCreateBindingOpen(true);
-            }
-          }}
-          sx={{
-            borderRadius: 2,
-            textTransform: 'none',
-            fontWeight: 600,
-            px: 3,
-            boxShadow: 'none',
-            '&:hover': {
-              boxShadow: 'none',
-            },
-          }}
-        >
-          {tabValue === 0 ? 'Create Role' : 'Create Binding'}
-        </Button>
-      </Box>
+      <PageHeader
+        title="Security & RBAC"
+        subtitle="Manage authorization roles and scoped principal bindings"
+        icon={<SecurityIcon />}
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => {
+              if (tabValue === 0) {
+                setCreateRoleOpen(true);
+              } else {
+                setCreateBindingOpen(true);
+              }
+            }}
+          >
+            {tabValue === 0 ? 'Create Role' : 'Create Binding'}
+          </Button>
+        }
+      />
 
       {/* Tabs */}
       <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>

@@ -35,10 +35,12 @@ import HistoryIcon from '@mui/icons-material/HistoryOutlined';
 import { useSchemaDetail, useSchemaAction } from '../features/schemas/api';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { SkeletonNamespacesPage } from '../components/common/SkeletonLoader';
+import { useToast } from '../components/common/ToastContext';
 
 export const SchemaDetailPage: React.FC = () => {
   const { subject } = useParams<{ subject: string }>();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const { data, isLoading, error, refetch } = useSchemaDetail(subject);
   const actionMutation = useSchemaAction();
 
@@ -104,8 +106,9 @@ export const SchemaDetailPage: React.FC = () => {
         subject,
         compatibility_mode: compMode,
       });
+      showToast(`Compatibility mode updated to ${compMode.toUpperCase()}`, 'success');
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Failed to update compatibility mode', 'error');
     }
   };
 
@@ -122,14 +125,14 @@ export const SchemaDetailPage: React.FC = () => {
         subject,
         version: deleteVersionNum,
       });
+      showToast(`Deleted version v${deleteVersionNum}`, 'success');
       setIsDeleteDialogOpen(false);
       setDeleteVersionNum(null);
-      // Reset selected version back to null/latest if we deleted the selected one
       if (selectedVersionNum === deleteVersionNum) {
         setSelectedVersionNum(null);
       }
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Failed to delete schema version', 'error');
     }
   };
 
@@ -170,7 +173,10 @@ export const SchemaDetailPage: React.FC = () => {
             variant="contained"
             startIcon={actionMutation.isPending ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />}
             onClick={handleCompatibilityChange}
-            disabled={actionMutation.isPending || compMode === data.compatibility_mode}
+            disabled={
+              actionMutation.isPending ||
+              compMode.toLowerCase() === (data.compatibility_mode || '').toLowerCase()
+            }
           >
             Apply
           </Button>

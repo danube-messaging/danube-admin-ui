@@ -2,28 +2,29 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Box,
-  Typography,
-  Stack,
-  ToggleButtonGroup,
-  ToggleButton,
+  Chip,
   FormControl,
   InputLabel,
-  Select,
   MenuItem,
+  Select,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
-import { useParams } from 'react-router-dom';
 import type { SelectChangeEvent } from '@mui/material/Select';
-import { useTopicPage } from '../features/topic/api';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import TopicIcon from '@mui/icons-material/TopicOutlined';
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import DnsIcon from '@mui/icons-material/DnsOutlined';
+import { fetcher } from '../lib/api';
+import { useTopicPage } from '../features/topic/api';
 import { TopicKpis, TopicSchemaAndSubscriptions } from './topic/TopicSections';
-import type { TopicDto, TopicMetricsDto } from './topic/TopicSections';
-import { TopicCharts } from './topic/TopicCharts';
-import type { SeriesItem } from './topic/TopicCharts';
+import { TopicCharts, type SeriesItem } from './topic/TopicCharts';
 import { TopicReliable } from './topic/TopicReliable';
-import type { ReliableMetricsDto } from './topic/TopicReliable';
-
 import { SkeletonTopicPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const TopicPage: React.FC = () => {
   const { topic: topicName } = useParams<{ topic: string }>();
@@ -35,20 +36,17 @@ export const TopicPage: React.FC = () => {
     return { from: to - 15 * 60, to, step: '15s' };
   });
 
-  // Fetch range series for charts/tables (must be before early returns to keep hook order stable)
   useEffect(() => {
     if (!topicName) return;
     const controller = new AbortController();
-    const apiBase = (
-      (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ADMIN_API_BASE
-    ) || 'http://localhost:8080';
-    const url = `${apiBase}/ui/v1/topics/${encodeURIComponent(topicName)}/series?from=${range.from}&to=${range.to}&step=${range.step}`;
+    const url = `/ui/v1/topics/${encodeURIComponent(topicName)}/series?from=${range.from}&to=${range.to}&step=${encodeURIComponent(range.step)}`;
     setSeriesError(null);
-    fetch(url, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    fetcher<{ series: SeriesItem[] }>(url, controller.signal)
       .then((j) => setSeries(j.series))
       .catch((e) => {
-        if (e.name !== 'AbortError') setSeriesError(String(e));
+        if (e instanceof Error && e.name !== 'AbortError') {
+          setSeriesError(e.message);
+        }
       });
     return () => controller.abort();
   }, [topicName, range]);
@@ -61,14 +59,28 @@ export const TopicPage: React.FC = () => {
     return <ErrorFallback message={error.message} onRetry={refetch} />;
   }
 
-  const { topic, metrics, errors } = (data || {}) as { topic?: TopicDto; metrics?: TopicMetricsDto & { reliable?: ReliableMetricsDto | null }; errors?: string[] };
+  const topic = data?.topic;
+  const metrics = data?.metrics;
+  const errors = data?.errors || [];
+  const isReliable = topic?.delivery === 'Reliable';
+
+  const breadcrumbs = topic?.broker_id
+    ? [
+        { label: 'Cluster', to: '/cluster' },
+        { label: `Broker ${topic.broker_id}`, to: `/brokers/${topic.broker_id}` },
+        { label: topic.name },
+      ]
+    : [
+        { label: 'Topics', to: '/topics' },
+        { label: topic?.name || topicName || 'Topic' },
+      ];
 
   return (
     <Box>
-      {errors && errors.length > 0 && (
+      {errors.length > 0 && (
         <Box mb={2}>
           {errors.map((e, i) => (
-            <Alert severity="warning" key={i}>
+            <Alert severity="warning" key={i} sx={{ mb: 1 }}>
               {e}
             </Alert>
           ))}
@@ -77,15 +89,59 @@ export const TopicPage: React.FC = () => {
 
       {data && (
         <>
-          <Box mb={3}>
-            <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'flex-start', md: 'center' }} justifyContent="space-between" gap={2}>
-              <Box display="flex" alignItems="center" gap={1.5}>
-                <TopicIcon color="primary" sx={{ fontSize: 32 }} />
-                <Typography variant="h4" sx={{ fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
-                  Topic: {topic?.name}
-                </Typography>
-              </Box>
-              <Stack direction="row" gap={2} alignItems="center">
+          <PageHeader
+            title={topic?.name || topicName || 'Topic'}
+            icon={<TopicIcon />}
+            breadcrumbs={breadcrumbs}
+            badges={
+              <>
+                {topic?.delivery && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color={isReliable ? 'success' : 'warning'}
+                    icon={
+                      isReliable ? (
+                        <CheckCircleOutlinedIcon fontSize="small" />
+                      ) : (
+                        <WarningAmberOutlinedIcon fontSize="small" />
+                      )
+                    }
+                    label={topic.delivery}
+                  />
+                )}
+                {topic?.broker_id && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    icon={<DnsIcon fontSize="small" />}
+                    label={`Broker ${topic.broker_id}`}
+                    component={RouterLink}
+                    to={`/brokers/${topic.broker_id}`}
+                    clickable
+                  />
+                )}
+                {topic?.intent && (
+                  <Chip size="small" variant="outlined" label={`Intent: ${topic.intent}`} />
+                )}
+                {topic?.validation_policy && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color="secondary"
+                    label={`Validation: ${topic.validation_policy}`}
+                  />
+                )}
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`Telemetry: ${data.telemetry_source || 'none'}`}
+                />
+              </>
+            }
+            actions={
+              <Stack direction="row" gap={1.5} alignItems="center">
                 <ToggleButtonGroup
                   exclusive
                   size="small"
@@ -100,33 +156,29 @@ export const TopicPage: React.FC = () => {
                   <ToggleButton value={60 * 60}>1h</ToggleButton>
                   <ToggleButton value={6 * 60 * 60}>6h</ToggleButton>
                 </ToggleButtonGroup>
-                <FormControl size="small" sx={{ minWidth: 120 }}>
+                <FormControl size="small" sx={{ minWidth: 100 }}>
                   <InputLabel id="step-label">Step</InputLabel>
                   <Select
                     labelId="step-label"
                     label="Step"
                     value={range.step}
                     onChange={(e: SelectChangeEvent<string>) =>
-                      setRange((r: { from: number; to: number; step: string }) => ({ ...r, step: e.target.value as string }))
+                      setRange((r) => ({ ...r, step: e.target.value }))
                     }
                   >
-                    <MenuItem value={'15s'}>15s</MenuItem>
-                    <MenuItem value={'30s'}>30s</MenuItem>
-                    <MenuItem value={'1m'}>1m</MenuItem>
+                    <MenuItem value="15s">15s</MenuItem>
+                    <MenuItem value="30s">30s</MenuItem>
+                    <MenuItem value="1m">1m</MenuItem>
                   </Select>
                 </FormControl>
               </Stack>
-            </Stack>
-          </Box>
+            }
+          />
 
           <TopicKpis metrics={metrics} />
-
           <TopicSchemaAndSubscriptions topic={topic} />
-          {/* Charts */}
           <TopicCharts series={series} error={seriesError} />
-
-          {/* Reliable section */}
-          {metrics?.reliable && <TopicReliable reliable={metrics.reliable as ReliableMetricsDto} />}
+          {metrics?.reliable && <TopicReliable reliable={metrics.reliable} />}
         </>
       )}
     </Box>

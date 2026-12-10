@@ -7,6 +7,7 @@ import { Link as RouterLink } from 'react-router-dom';
 
 import { SkeletonNamespacesPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
+import { PageHeader } from '../components/common/PageHeader';
 
 export const NamespacesPage: React.FC = () => {
   const { data, isLoading, error, refetch } = useNamespaces();
@@ -51,12 +52,12 @@ export const NamespacesPage: React.FC = () => {
         </Box>
       )}
 
-      <Box display="flex" alignItems="center" gap={1.5} mb={3}>
-        <StorageIcon color="primary" sx={{ fontSize: 32 }} />
-        <Typography variant="h4" sx={{ fontWeight: 600, fontFamily: 'Outfit, sans-serif' }}>
-          Namespaces
-        </Typography>
-      </Box>
+      <PageHeader
+        title="Namespaces"
+        subtitle="Tenant isolation boundaries, topic inventory, and namespace policies"
+        icon={<StorageIcon />}
+        badges={<Chip size="small" variant="outlined" label={`${namespaces.length} Namespaces`} />}
+      />
 
       <Stack spacing={3}>
         {namespaces.map((ns) => {

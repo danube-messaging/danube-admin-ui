@@ -32,18 +32,24 @@ const CardChart: React.FC<{
       <Card variant="outlined">
         <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
           <Typography variant="h6" fontWeight="600" gutterBottom>{title}</Typography>
-          <Box sx={{ width: '100%', height: 280 }}>
-            <LineChart
-              xAxis={[{ scaleType: 'time', data: xData }]}
-              series={[
-                { id: leftName, label: leftName, data: leftData, color: leftColor, showMark: false, area: false },
-                { id: rightName, label: rightName, data: rightData, color: rightColor, showMark: false, area: false },
-              ]}
-              height={260}
-              margin={{ left: 40, right: 20, top: 10, bottom: 30 }}
-              grid={{ horizontal: true }}
-            />
-          </Box>
+          {xData.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ py: 8, textAlign: 'center' }}>
+              No samples recorded in this window yet.
+            </Typography>
+          ) : (
+            <Box sx={{ width: '100%', height: 280 }}>
+              <LineChart
+                xAxis={[{ scaleType: 'time', data: xData }]}
+                series={[
+                  { id: leftName, label: leftName, data: leftData, color: leftColor, showMark: false, area: false },
+                  { id: rightName, label: rightName, data: rightData, color: rightColor, showMark: false, area: false },
+                ]}
+                height={260}
+                margin={{ left: 48, right: 20, top: 10, bottom: 30 }}
+                grid={{ horizontal: true }}
+              />
+            </Box>
+          )}
         </CardContent>
       </Card>
     );
