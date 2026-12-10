@@ -30,3 +30,27 @@ pnpm run lint
 pnpm run build
 ```
 
+## Previewing Locally
+
+Run the local broker, updated `danube console` gateway, and Vite dev server together:
+
+```bash
+# Terminal 1: local Danube single-node broker (built from ../danube)
+/home/danr/danube_stream/danube/target/debug/danube up cluster --single-node --data-dir /tmp/danube-preview --listen 127.0.0.1:6650 --metrics-listen 127.0.0.1:9040
+
+# Terminal 2: updated danube console HTTP gateway (auto-falls back to broker gRPC when Prometheus is absent)
+/home/danr/danube_stream/danube/target/debug/danube console --listen 127.0.0.1:8080 --endpoint http://127.0.0.1:6650 --cors-allow-origin http://localhost:5173
+
+# Terminal 3: UI dev server (http://localhost:5173)
+cd /home/danr/danube_stream/danube-admin-ui && npm run dev -- --host 0.0.0.0 --port 5173
+```
+
+Optionally seed topics, schemas, subscriptions, and live message traffic using `../loadtest_danube`:
+
+```bash
+cd /home/danr/danube_stream/loadtest_danube
+go run ./cmd/loadtest run --config scenarios/06_schema_enforced.yaml --duration 10s --warmup 2s --drain 2s
+go run ./cmd/loadtest run --config scenarios/02_reliable_wal.yaml --duration 10s --warmup 2s --drain 2s
+go run ./cmd/loadtest run --config scenarios/03_fanout.yaml --duration 20m --warmup 1s --drain 2s
+```
+
