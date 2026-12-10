@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetcher } from '../../lib/api';
+import { useRefresh } from '../../app/RefreshContext';
 
 export interface BrokerIdentity {
   broker_id: string;
@@ -40,6 +41,7 @@ export interface TopicRow {
 const TOPICS_LIST_KEY = 'topicsList';
 
 export const useTopicsList = () => {
+  const { refreshIntervalMs } = useRefresh();
   return useQuery<{ rows: TopicRow[]; errors: string[]; timestamp: string }>({
     queryKey: [TOPICS_LIST_KEY],
     queryFn: async () => {
@@ -60,7 +62,7 @@ export const useTopicsList = () => {
       }
       return { rows, errors: data.errors || [], timestamp: data.timestamp };
     },
-    refetchInterval: 5000,
-    staleTime: 3000,
+    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
+    staleTime: 2500,
   });
 };

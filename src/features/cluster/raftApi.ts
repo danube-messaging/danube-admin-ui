@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetcher, postJson } from '../../lib/api';
+import { useRefresh } from '../../app/RefreshContext';
 
 export interface RaftStatus {
   leader_id: string;
@@ -12,10 +13,11 @@ export interface RaftStatus {
 }
 
 export function useRaftStatus() {
+  const { refreshIntervalMs } = useRefresh();
   return useQuery<RaftStatus>({
     queryKey: ['raft-status'],
     queryFn: () => fetcher('/ui/v1/cluster/raft'),
-    refetchInterval: 5000,
+    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
   });
 }
 
@@ -31,7 +33,7 @@ export function useRaftAction() {
       postJson<RaftActionResponse>('/ui/v1/cluster/raft/actions', body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['raft-status'] });
-      queryClient.invalidateQueries({ queryKey: ['cluster-page'] });
+      queryClient.invalidateQueries({ queryKey: ['clusterPage'] });
     },
   });
 }

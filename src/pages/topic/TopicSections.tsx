@@ -1,57 +1,16 @@
 import React, { useMemo } from 'react';
 import { Box, Chip, Grid, Card, CardContent, Typography, Button, Stack } from '@mui/material';
-import type { ReliableMetricsDto } from './TopicReliable';
 import { Link as RouterLink } from 'react-router-dom';
 import SchemaIcon from '@mui/icons-material/SchemaOutlined';
 import TrafficIcon from '@mui/icons-material/SwapCallsOutlined';
 import PeopleIcon from '@mui/icons-material/PeopleOutline';
 import AnalyticsIcon from '@mui/icons-material/AnalyticsOutlined';
+import type { Topic, TopicMetrics } from '../../features/topic/api';
+import { formatBytes, formatRate } from '../../components/common/format';
 
-export type TopicMetricsDto = {
-  core: { msg_in_total: number; msg_out_total: number; bytes_in_total: number; bytes_out_total: number };
-  active: { producers: number; consumers: number; subscriptions: number };
-  quality: { send_error_total: number };
-  latency_size: { msg_size_bytes_avg: number; send_latency_ms_p95: number };
-  reliable?: ReliableMetricsDto | null;
-};
-
-export type SubscriptionFailurePolicyDto = {
-  max_redelivery_count: number;
-  ack_timeout_ms: number;
-  base_redelivery_delay_ms: number;
-  max_redelivery_delay_ms: number;
-  backoff_strategy: string; // "fixed" | "exponential"
-  dead_letter_topic?: string;
-  poison_policy: string; // "dead_letter" | "block" | "drop"
-};
-
-export type SubscriptionDetailDto = {
-  name: string;
-  subscription_type: string;
-  failure_policy?: SubscriptionFailurePolicyDto | null;
-};
-
-export type TopicDto = {
-  name: string;
-  schema_subject?: string;
-  schema_id?: number;
-  schema_version?: number;
-  schema_type?: string;
-  compatibility_mode?: string;
-  subscriptions: SubscriptionDetailDto[];
-};
-
-const formatBytes = (bytes: number): string => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-};
-
-export const TopicKpis: React.FC<{ metrics: TopicMetricsDto | undefined }> = ({ metrics }) => {
+export const TopicKpis: React.FC<{ metrics: TopicMetrics | undefined }> = ({ metrics }) => {
   return (
-    <Grid container spacing={3} mb={3}>
+    <Grid container spacing={2.5} mb={3}>
       {/* Traffic Card */}
       <Grid size={{ xs: 12, md: 4 }}>
         <Card variant="outlined" sx={{ height: '100%', boxSizing: 'border-box' }}>
@@ -59,24 +18,30 @@ export const TopicKpis: React.FC<{ metrics: TopicMetricsDto | undefined }> = ({ 
             <Stack direction="row" alignItems="center" gap={1.5} mb={2}>
               <TrafficIcon color="primary" />
               <Typography variant="subtitle1" fontWeight="600">
-                Traffic (Cumulative)
+                Traffic & Throughput
               </Typography>
             </Stack>
             <Box display="grid" gridTemplateColumns="1fr 1fr" gap={2}>
               <Box>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Messages In
+                  Messages In (1m Rate)
                 </Typography>
                 <Typography variant="h6" fontWeight="600">
                   {metrics?.core.msg_in_total ?? 0}
                 </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {formatRate(metrics?.rates.publish_rate_1m ?? 0)}
+                </Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Messages Out
+                  Messages Out (1m Rate)
                 </Typography>
                 <Typography variant="h6" fontWeight="600">
                   {metrics?.core.msg_out_total ?? 0}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {formatRate(metrics?.rates.dispatch_rate_1m ?? 0)}
                 </Typography>
               </Box>
               <Box>
@@ -147,7 +112,7 @@ export const TopicKpis: React.FC<{ metrics: TopicMetricsDto | undefined }> = ({ 
             <Stack direction="row" alignItems="center" gap={1.5} mb={2}>
               <AnalyticsIcon color="primary" />
               <Typography variant="subtitle1" fontWeight="600">
-                Quality & Performance
+                Quality & Latency
               </Typography>
             </Stack>
             <Box display="grid" gridTemplateColumns="1fr 1fr" gap={2}>
@@ -156,19 +121,17 @@ export const TopicKpis: React.FC<{ metrics: TopicMetricsDto | undefined }> = ({ 
                   Avg Message Size
                 </Typography>
                 <Typography variant="h6" fontWeight="600">
-                  {metrics?.latency_size.msg_size_bytes_avg 
-                    ? `${metrics.latency_size.msg_size_bytes_avg.toFixed(0)} B` 
+                  {metrics?.latency_size.msg_size_bytes_avg
+                    ? `${metrics.latency_size.msg_size_bytes_avg.toFixed(0)} B`
                     : '0 B'}
                 </Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Send Latency (p95)
+                  Send Latency (p50 / p95 / p99)
                 </Typography>
-                <Typography variant="h6" fontWeight="600">
-                  {metrics?.latency_size.send_latency_ms_p95
-                    ? `${metrics.latency_size.send_latency_ms_p95.toFixed(2)} ms`
-                    : '0.00 ms'}
+                <Typography variant="body1" fontWeight="700" sx={{ mt: 0.4, fontVariantNumeric: 'tabular-nums' }}>
+                  {(metrics?.latency_size.send_latency_ms_p50 ?? 0).toFixed(1)} / {(metrics?.latency_size.send_latency_ms_p95 ?? 0).toFixed(1)} / {(metrics?.latency_size.send_latency_ms_p99 ?? 0).toFixed(1)} ms
                 </Typography>
               </Box>
               <Box gridColumn="span 2">
@@ -202,7 +165,7 @@ const getSubscriptionTypeColor = (type: string): "default" | "primary" | "second
   }
 };
 
-export const TopicSchemaAndSubscriptions: React.FC<{ topic: TopicDto | undefined }> = ({ topic }) => {
+export const TopicSchemaAndSubscriptions: React.FC<{ topic: Topic | undefined }> = ({ topic }) => {
   const subscriptions = useMemo(() => topic?.subscriptions || [], [topic]);
   const hasSchema = !!topic?.schema_subject;
 

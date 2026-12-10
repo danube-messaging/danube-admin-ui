@@ -1,14 +1,64 @@
-import React, { useEffect, useState } from 'react';
-import { Box, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Toolbar, Typography } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import React from 'react';
+import {
+  Box,
+  Drawer,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import StorageIcon from '@mui/icons-material/StorageOutlined';
 import TopicIcon from '@mui/icons-material/TopicOutlined';
 import SchemaIcon from '@mui/icons-material/SchemaOutlined';
 import SecurityIcon from '@mui/icons-material/ShieldOutlined';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
-export const collapsedWidth = 104;
-export const expandedWidth = 240;
+
+export const collapsedWidth = 72;
+export const expandedWidth = 228;
+
+interface NavItem {
+  label: string;
+  to: string;
+  icon: React.ReactNode;
+  match: (pathname: string) => boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    label: 'Cluster',
+    to: '/cluster',
+    icon: <DashboardIcon fontSize="small" />,
+    match: (p) => p === '/' || p.startsWith('/cluster') || p.startsWith('/brokers'),
+  },
+  {
+    label: 'Topics',
+    to: '/topics',
+    icon: <TopicIcon fontSize="small" />,
+    match: (p) => p.startsWith('/topics'),
+  },
+  {
+    label: 'Namespaces',
+    to: '/namespaces',
+    icon: <StorageIcon fontSize="small" />,
+    match: (p) => p.startsWith('/namespaces'),
+  },
+  {
+    label: 'Schemas',
+    to: '/schemas',
+    icon: <SchemaIcon fontSize="small" />,
+    match: (p) => p.startsWith('/schemas'),
+  },
+  {
+    label: 'Security',
+    to: '/security',
+    icon: <SecurityIcon fontSize="small" />,
+    match: (p) => p.startsWith('/security'),
+  },
+];
 
 interface SideNavProps {
   mobileOpen: boolean;
@@ -19,69 +69,81 @@ interface SideNavProps {
 
 export const SideNav: React.FC<SideNavProps> = ({ mobileOpen, onClose, expanded, container }) => {
   const { pathname } = useLocation();
-  const theme = useTheme();
   const width = expanded ? expandedWidth : collapsedWidth;
-  const mini = !expanded;
 
-  const [isFullyExpanded, setIsFullyExpanded] = useState(expanded);
-  const [isFullyCollapsed, setIsFullyCollapsed] = useState(!expanded);
+  const renderNavItems = (mini: boolean, closeOnClick: boolean) => (
+    <List sx={{ px: mini ? 1 : 1.5, py: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {NAV_ITEMS.map((item) => {
+        const selected = item.match(pathname);
+        const button = (
+          <ListItemButton
+            key={item.to}
+            component={RouterLink}
+            to={item.to}
+            selected={selected}
+            onClick={closeOnClick ? onClose : undefined}
+            sx={{
+              position: 'relative',
+              minHeight: 44,
+              justifyContent: mini ? 'center' : 'flex-start',
+              px: mini ? 1 : 1.5,
+              borderRadius: '10px',
+              color: selected ? 'primary.main' : 'text.secondary',
+              transition: (t) => t.transitions.create(['background-color', 'color'], { duration: t.transitions.duration.shorter }),
+              '&:hover': {
+                backgroundColor: 'action.hover',
+                color: 'text.primary',
+              },
+              '&.Mui-selected': {
+                backgroundColor: 'action.selected',
+                color: 'primary.main',
+              },
+              '&.Mui-selected:hover': {
+                backgroundColor: 'action.selected',
+              },
+              '&.Mui-selected::before': {
+                content: '""',
+                position: 'absolute',
+                left: 0,
+                top: 8,
+                bottom: 8,
+                width: 3,
+                bgcolor: 'primary.main',
+                borderRadius: 2,
+              },
+            }}
+          >
+            <ListItemIcon
+              sx={{
+                minWidth: 0,
+                mr: mini ? 0 : 1.5,
+                justifyContent: 'center',
+                color: 'inherit',
+              }}
+            >
+              {item.icon}
+            </ListItemIcon>
+            {!mini && (
+              <ListItemText
+                primary={item.label}
+                primaryTypographyProps={{
+                  fontSize: '0.875rem',
+                  fontWeight: selected ? 600 : 500,
+                }}
+              />
+            )}
+          </ListItemButton>
+        );
 
-  useEffect(() => {
-    if (expanded) {
-      const timeout = setTimeout(() => {
-        setIsFullyExpanded(true);
-      }, theme.transitions.duration.enteringScreen);
-      return () => clearTimeout(timeout);
-    }
-    setIsFullyExpanded(false);
-  }, [expanded, theme.transitions.duration.enteringScreen]);
-
-  useEffect(() => {
-    if (!expanded) {
-      const timeout = setTimeout(() => {
-        setIsFullyCollapsed(true);
-      }, theme.transitions.duration.leavingScreen);
-      return () => clearTimeout(timeout);
-    }
-    setIsFullyCollapsed(false);
-  }, [expanded, theme.transitions.duration.leavingScreen]);
-
-  const drawerContent = (
-    <>
-      <Toolbar />
-      <List>
-        <ListItemButton component={RouterLink} to="/cluster" selected={pathname.startsWith('/cluster')}>
-          <ListItemIcon>
-            <DashboardIcon />
-          </ListItemIcon>
-          <ListItemText primary="Cluster" />
-        </ListItemButton>
-        <ListItemButton component={RouterLink} to="/namespaces" selected={pathname.startsWith('/namespaces')}>
-          <ListItemIcon>
-            <StorageIcon />
-          </ListItemIcon>
-          <ListItemText primary="Namespaces" />
-        </ListItemButton>
-        <ListItemButton component={RouterLink} to="/topics" selected={pathname.startsWith('/topics')}>
-          <ListItemIcon>
-            <TopicIcon />
-          </ListItemIcon>
-          <ListItemText primary="Topics" />
-        </ListItemButton>
-        <ListItemButton component={RouterLink} to="/schemas" selected={pathname.startsWith('/schemas')}>
-          <ListItemIcon>
-            <SchemaIcon />
-          </ListItemIcon>
-          <ListItemText primary="Schemas" />
-        </ListItemButton>
-        <ListItemButton component={RouterLink} to="/security" selected={pathname.startsWith('/security')}>
-          <ListItemIcon>
-            <SecurityIcon />
-          </ListItemIcon>
-          <ListItemText primary="Security" />
-        </ListItemButton>
-      </List>
-    </>
+        return mini ? (
+          <Tooltip key={item.to} title={item.label} placement="right">
+            {button}
+          </Tooltip>
+        ) : (
+          button
+        );
+      })}
+    </List>
   );
 
   return (
@@ -95,18 +157,19 @@ export const SideNav: React.FC<SideNavProps> = ({ mobileOpen, onClose, expanded,
         ModalProps={{ keepMounted: true }}
         sx={{
           display: { xs: 'block', md: 'none' },
-          [`& .MuiDrawer-paper`]: {
-            width: 240,
+          '& .MuiDrawer-paper': {
+            width: expandedWidth,
             boxSizing: 'border-box',
             bgcolor: 'background.default',
             color: 'text.primary',
             borderRight: '1px solid',
             borderColor: 'divider',
-            transition: (t) => t.transitions.create('width', { duration: t.transitions.duration.standard }),
+            borderRadius: 0,
           },
         }}
       >
-        {drawerContent}
+        <Toolbar />
+        {renderNavItems(false, true)}
       </Drawer>
 
       {/* Permanent drawer for desktop */}
@@ -114,288 +177,32 @@ export const SideNav: React.FC<SideNavProps> = ({ mobileOpen, onClose, expanded,
         variant="permanent"
         sx={{
           display: { xs: 'none', md: 'block' },
-          [`& .MuiDrawer-paper`]: {
+          '& .MuiDrawer-paper': {
             width,
+            overflowX: 'hidden',
             boxSizing: 'border-box',
             bgcolor: 'background.default',
             color: 'text.primary',
             borderRight: '1px solid',
             borderColor: 'divider',
-            transition: (t) => t.transitions.create('width', { duration: t.transitions.duration.standard }),
+            borderRadius: 0,
+            transition: (t) => t.transitions.create('width', { duration: t.transitions.duration.shorter }),
           },
         }}
         open
       >
         <Toolbar />
-        <List sx={{
-          p: mini ? 0 : 0.5,
-        }}>
-          <ListItemButton
-            component={RouterLink}
-            to="/cluster"
-            selected={pathname.startsWith('/cluster')}
-            sx={{
-              height: mini ? 50 : 'auto',
-              py: mini ? 0 : 1.5,
-              px: 1,
-              position: 'relative',
-              borderRadius: 1,
-              transition: (t) => t.transitions.create(['height', 'padding'], { duration: t.transitions.duration.shorter }),
-              '&:hover': {
-                backgroundColor: 'action.hover'
-              },
-              '&.Mui-selected': {
-                backgroundColor: 'action.selected',
-                color: 'primary.main'
-              },
-              '&.Mui-selected:hover': {
-                backgroundColor: 'action.selected'
-              },
-              '&.Mui-selected::before': {
-                content: '""',
-                position: 'absolute',
-                left: 0,
-                top: 6,
-                bottom: 6,
-                width: 3,
-                bgcolor: 'primary.main',
-                borderRadius: 1,
-              },
-            }}
-          >
-            <Box sx={mini ? {
-              position: 'absolute',
-              left: '50%',
-              top: 'calc(50% - 6px)',
-              transform: 'translate(-50%, -50%)',
-            } : {}}>
-              <ListItemIcon sx={{
-                minWidth: 0,
-                justifyContent: mini ? 'center' : 'flex-start',
-                color: 'inherit',
-                mr: mini ? 0 : 1.5,
-              }}>
-                <DashboardIcon />
-              </ListItemIcon>
-              {mini && isFullyCollapsed ? (
-                <Typography variant="caption" sx={{
-                  position: 'absolute',
-                  bottom: -18,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: 10,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: collapsedWidth - 28,
-                }}>
-                  Cluster
-                </Typography>
-              ) : null}
-            </Box>
-            {!mini && isFullyExpanded ? (
-              <ListItemText primary="Cluster" sx={{ whiteSpace: 'nowrap', zIndex: 1 }} />
-            ) : null}
-          </ListItemButton>
-          <ListItemButton
-            component={RouterLink}
-            to="/topics"
-            selected={pathname.startsWith('/topics')}
-            sx={{
-              height: mini ? 50 : 'auto',
-              py: mini ? 0 : 1.5,
-              px: 1,
-              position: 'relative',
-              borderRadius: 1,
-              transition: (t) => t.transitions.create(['height', 'padding'], { duration: t.transitions.duration.shorter }),
-            }}
-          >
-            <Box sx={mini ? {
-              position: 'absolute',
-              left: '50%',
-              top: 'calc(50% - 6px)',
-              transform: 'translate(-50%, -50%)',
-            } : {}}>
-              <ListItemIcon sx={{
-                minWidth: 0,
-                justifyContent: mini ? 'center' : 'flex-start',
-                color: 'inherit',
-                mr: mini ? 0 : 1.5,
-              }}>
-                <TopicIcon />
-              </ListItemIcon>
-              {mini && isFullyCollapsed ? (
-                <Typography variant="caption" sx={{
-                  position: 'absolute',
-                  bottom: -18,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: 10,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: collapsedWidth - 28,
-                }}>
-                  Topics
-                </Typography>
-              ) : null}
-            </Box>
-            {!mini && isFullyExpanded ? (
-              <ListItemText primary="Topics" sx={{ whiteSpace: 'nowrap', zIndex: 1 }} />
-            ) : null}
-          </ListItemButton>
-          <ListItemButton
-            component={RouterLink}
-            to="/namespaces"
-            selected={pathname.startsWith('/namespaces')}
-            sx={{
-              height: mini ? 50 : 'auto',
-              py: mini ? 0 : 1.5,
-              px: 1,
-              position: 'relative',
-              borderRadius: 1,
-              transition: (t) => t.transitions.create(['height', 'padding'], { duration: t.transitions.duration.shorter }),
-            }}
-          >
-            <Box sx={mini ? {
-              position: 'absolute',
-              left: '50%',
-              top: 'calc(50% - 6px)',
-              transform: 'translate(-50%, -50%)',
-            } : {}}>
-              <ListItemIcon sx={{
-                minWidth: 0,
-                justifyContent: mini ? 'center' : 'flex-start',
-                color: 'inherit',
-                mr: mini ? 0 : 1.5,
-              }}>
-                <StorageIcon />
-              </ListItemIcon>
-              {mini && isFullyCollapsed ? (
-                <Typography variant="caption" sx={{
-                  position: 'absolute',
-                  bottom: -18,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: 10,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: collapsedWidth - 28,
-                }}>
-                  Namespaces
-                </Typography>
-              ) : null}
-            </Box>
-            {!mini && isFullyExpanded ? (
-              <ListItemText primary="Namespaces" sx={{ whiteSpace: 'nowrap', zIndex: 1 }} />
-            ) : null}
-          </ListItemButton>
-          <ListItemButton
-            component={RouterLink}
-            to="/schemas"
-            selected={pathname.startsWith('/schemas')}
-            sx={{
-              height: mini ? 50 : 'auto',
-              py: mini ? 0 : 1.5,
-              px: 1,
-              position: 'relative',
-              borderRadius: 1,
-              transition: (t) => t.transitions.create(['height', 'padding'], { duration: t.transitions.duration.shorter }),
-            }}
-          >
-            <Box sx={mini ? {
-              position: 'absolute',
-              left: '50%',
-              top: 'calc(50% - 6px)',
-              transform: 'translate(-50%, -50%)',
-            } : {}}>
-              <ListItemIcon sx={{
-                minWidth: 0,
-                justifyContent: mini ? 'center' : 'flex-start',
-                color: 'inherit',
-                mr: mini ? 0 : 1.5,
-              }}>
-                <SchemaIcon />
-              </ListItemIcon>
-              {mini && isFullyCollapsed ? (
-                <Typography variant="caption" sx={{
-                  position: 'absolute',
-                  bottom: -18,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: 10,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: collapsedWidth - 28,
-                }}>
-                  Schemas
-                </Typography>
-              ) : null}
-            </Box>
-            {!mini && isFullyExpanded ? (
-              <ListItemText primary="Schemas" sx={{ whiteSpace: 'nowrap', zIndex: 1 }} />
-            ) : null}
-          </ListItemButton>
-          <ListItemButton
-            component={RouterLink}
-            to="/security"
-            selected={pathname.startsWith('/security')}
-            sx={{
-              height: mini ? 50 : 'auto',
-              py: mini ? 0 : 1.5,
-              px: 1,
-              position: 'relative',
-              borderRadius: 1,
-              transition: (t) => t.transitions.create(['height', 'padding'], { duration: t.transitions.duration.shorter }),
-            }}
-          >
-            <Box sx={mini ? {
-              position: 'absolute',
-              left: '50%',
-              top: 'calc(50% - 6px)',
-              transform: 'translate(-50%, -50%)',
-            } : {}}>
-              <ListItemIcon sx={{
-                minWidth: 0,
-                justifyContent: mini ? 'center' : 'flex-start',
-                color: 'inherit',
-                mr: mini ? 0 : 1.5,
-              }}>
-                <SecurityIcon />
-              </ListItemIcon>
-              {mini && isFullyCollapsed ? (
-                <Typography variant="caption" sx={{
-                  position: 'absolute',
-                  bottom: -18,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: 10,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: collapsedWidth - 28,
-                }}>
-                  Security
-                </Typography>
-              ) : null}
-            </Box>
-            {!mini && isFullyExpanded ? (
-              <ListItemText primary="Security" sx={{ whiteSpace: 'nowrap', zIndex: 1 }} />
-            ) : null}
-          </ListItemButton>
-        </List>
+        <Box sx={{ flexGrow: 1 }}>{renderNavItems(!expanded, false)}</Box>
+        {expanded && (
+          <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 500 }}>
+              Danube Console
+            </Typography>
+            <Typography variant="caption" color="text.disabled">
+              Cluster Observability
+            </Typography>
+          </Box>
+        )}
       </Drawer>
     </Box>
   );

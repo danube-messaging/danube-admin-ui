@@ -1,18 +1,19 @@
 import React from 'react';
 import {
-   Dialog,
-   DialogTitle,
-   DialogContent,
-   DialogActions,
-   TextField,
-   MenuItem,
-   Stack,
-   Button,
-   Typography,
- } from '@mui/material';
-import { postJson } from '../../lib/api';
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
+import { postJson } from '../../lib/api';
 import { useToast } from '../../components/common/ToastContext';
+import { useSchemasList } from '../schemas/api';
 
 export interface UseTopicActionsOptions {
   invalidateKeys?: Array<readonly unknown[]>;
@@ -21,6 +22,8 @@ export interface UseTopicActionsOptions {
 export const useTopicActions = (options?: UseTopicActionsOptions) => {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const schemasQuery = useSchemasList();
+  const subjects = schemasQuery.data?.subjects || [];
 
   const [openCreate, setOpenCreate] = React.useState(false);
   const [openUnload, setOpenUnload] = React.useState<{ open: boolean; topic: string } | null>(null);
@@ -30,8 +33,8 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
     topic: string;
     namespace: string;
     partitions: string;
-    schema_type: 'String' | 'Bytes' | 'Int64' | 'Json';
-    schema_data: string;
+    schema_subject: string;
+    intent: string;
     dispatch_strategy: 'non_reliable' | 'reliable';
     _tmpUnloadNs: string;
     _tmpDeleteNs: string;
@@ -41,8 +44,8 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
     topic: '',
     namespace: '',
     partitions: '',
-    schema_type: 'String',
-    schema_data: '{}',
+    schema_subject: '',
+    intent: '',
     dispatch_strategy: 'non_reliable',
     _tmpUnloadNs: '',
     _tmpDeleteNs: '',
@@ -50,7 +53,8 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['topicsList'] });
-    for (const k of (options?.invalidateKeys || [])) {
+    await queryClient.invalidateQueries({ queryKey: ['clusterPage'] });
+    for (const k of options?.invalidateKeys || []) {
       await queryClient.invalidateQueries({ queryKey: k });
     }
   };
@@ -63,29 +67,40 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
           <TextField
             label="Topic"
             value={form.topic}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, topic: e.target.value }))}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({ ...s, topic: e.target.value }))
+            }
             helperText="Use '/namespace/topic' or provide Namespace below"
             fullWidth
           />
           <TextField
             label="Namespace (optional)"
             value={form.namespace}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, namespace: e.target.value }))}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({ ...s, namespace: e.target.value }))
+            }
             fullWidth
           />
           <TextField
             label="Partitions (optional)"
             type="number"
-            inputProps={{ min: 0 }}
+            slotProps={{ htmlInput: { min: 0 } }}
             value={form.partitions}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, partitions: e.target.value }))}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({ ...s, partitions: e.target.value }))
+            }
             fullWidth
           />
           <TextField
             select
             label="Dispatch Strategy"
             value={form.dispatch_strategy}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, dispatch_strategy: e.target.value as TopicForm['dispatch_strategy'] }))}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({
+                ...s,
+                dispatch_strategy: e.target.value as TopicForm['dispatch_strategy'],
+              }))
+            }
             fullWidth
           >
             <MenuItem value="non_reliable">non_reliable</MenuItem>
@@ -93,47 +108,64 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
           </TextField>
           <TextField
             select
-            label="Schema Type"
-            value={form.schema_type}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, schema_type: e.target.value as TopicForm['schema_type'] }))}
+            label="Schema Subject (optional)"
+            value={form.schema_subject}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({ ...s, schema_subject: e.target.value }))
+            }
+            helperText="Attach an existing Schema Registry subject, or leave unstructured"
             fullWidth
           >
-            <MenuItem value="String">String</MenuItem>
-            <MenuItem value="Bytes">Bytes</MenuItem>
-            <MenuItem value="Int64">Int64</MenuItem>
-            <MenuItem value="Json">Json</MenuItem>
+            <MenuItem value="">None (unstructured)</MenuItem>
+            {subjects.map((sub) => (
+              <MenuItem key={sub.subject} value={sub.subject}>
+                {sub.subject} ({sub.schema_type} · v{sub.latest_version})
+              </MenuItem>
+            ))}
           </TextField>
           <TextField
-            label="Schema Data (JSON)"
-            value={form.schema_data}
-            onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((s: TopicForm) => ({ ...s, schema_data: e.target.value }))}
+            label="Stream Intent (optional)"
+            value={form.intent}
+            placeholder="e.g. agent_event_mesh"
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setForm((s) => ({ ...s, intent: e.target.value }))
+            }
             fullWidth
-            multiline
-            minRows={2}
           />
         </Stack>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={() => setOpenCreate(false)}>Cancel</Button>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button color="inherit" onClick={() => setOpenCreate(false)}>
+          Cancel
+        </Button>
         <Button
           variant="contained"
           onClick={async () => {
             try {
-              const body: { action: 'create'; topic: string; namespace?: string; partitions?: number; schema_type: TopicForm['schema_type']; schema_data?: string; dispatch_strategy: TopicForm['dispatch_strategy'] } = {
+              const body: {
+                action: 'create';
+                topic: string;
+                namespace?: string;
+                partitions?: number;
+                schema_subject?: string;
+                intent?: string;
+                dispatch_strategy: TopicForm['dispatch_strategy'];
+              } = {
                 action: 'create',
                 topic: form.topic,
-                schema_type: form.schema_type,
                 dispatch_strategy: form.dispatch_strategy,
               };
-              if (form.namespace) body.namespace = form.namespace;
+              if (form.namespace.trim()) body.namespace = form.namespace.trim();
               if (form.partitions) body.partitions = Number(form.partitions);
-              if (form.schema_data) body.schema_data = form.schema_data;
+              if (form.schema_subject.trim()) body.schema_subject = form.schema_subject.trim();
+              if (form.intent.trim()) body.intent = form.intent.trim();
               const resp = await postJson<{ success: boolean; message: string }>(
                 '/ui/v1/topics/actions',
-                body,
+                body
               );
-              showToast(resp.message || 'Created', 'success');
+              showToast(resp.message || 'Topic created', 'success');
               setOpenCreate(false);
+              setForm((s) => ({ ...s, topic: '', partitions: '', schema_subject: '', intent: '' }));
               await invalidate();
             } catch (err: unknown) {
               const msg = err instanceof Error ? err.message : 'Failed to create topic';
@@ -153,19 +185,28 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
       <DialogContent>
         <Stack spacing={2} mt={1}>
           <Typography>Are you sure you want to move this topic to another broker?</Typography>
-          <TextField label="Topic" value={openUnload?.topic || ''} InputProps={{ readOnly: true }} fullWidth />
+          <TextField
+            label="Topic"
+            value={openUnload?.topic || ''}
+            slotProps={{ input: { readOnly: true } }}
+            fullWidth
+          />
           {!String(openUnload?.topic || '').startsWith('/') && (
             <TextField
               label="Namespace"
               value={form._tmpUnloadNs || ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, _tmpUnloadNs: e.target.value }))}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setForm((s) => ({ ...s, _tmpUnloadNs: e.target.value }))
+              }
               fullWidth
             />
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={() => setOpenUnload(null)}>Cancel</Button>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button color="inherit" onClick={() => setOpenUnload(null)}>
+          Cancel
+        </Button>
         <Button
           variant="contained"
           color="warning"
@@ -179,9 +220,9 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
               if (needsNs && form._tmpUnloadNs) body.namespace = form._tmpUnloadNs;
               const resp = await postJson<{ success: boolean; message: string }>(
                 '/ui/v1/topics/actions',
-                body,
+                body
               );
-              showToast(resp.message || 'Moved', 'success');
+              showToast(resp.message || 'Topic moved', 'success');
               setOpenUnload(null);
               await invalidate();
             } catch (err: unknown) {
@@ -202,19 +243,28 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
       <DialogContent>
         <Stack spacing={2} mt={1}>
           <Typography>Are you sure you want to permanently delete this topic?</Typography>
-          <TextField label="Topic" value={openDelete?.topic || ''} InputProps={{ readOnly: true }} fullWidth />
+          <TextField
+            label="Topic"
+            value={openDelete?.topic || ''}
+            slotProps={{ input: { readOnly: true } }}
+            fullWidth
+          />
           {!String(openDelete?.topic || '').startsWith('/') && (
             <TextField
               label="Namespace"
               value={form._tmpDeleteNs || ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((s: TopicForm) => ({ ...s, _tmpDeleteNs: e.target.value }))}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setForm((s) => ({ ...s, _tmpDeleteNs: e.target.value }))
+              }
               fullWidth
             />
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={() => setOpenDelete(null)}>Cancel</Button>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button color="inherit" onClick={() => setOpenDelete(null)}>
+          Cancel
+        </Button>
         <Button
           variant="contained"
           color="error"
@@ -228,9 +278,9 @@ export const useTopicActions = (options?: UseTopicActionsOptions) => {
               if (needsNs && form._tmpDeleteNs) body.namespace = form._tmpDeleteNs;
               const resp = await postJson<{ success: boolean; message: string }>(
                 '/ui/v1/topics/actions',
-                body,
+                body
               );
-              showToast(resp.message || 'Deleted', 'success');
+              showToast(resp.message || 'Topic deleted', 'success');
               setOpenDelete(null);
               await invalidate();
             } catch (err: unknown) {

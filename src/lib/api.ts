@@ -1,63 +1,85 @@
-const BASE_URL = import.meta.env.VITE_GATEWAY_BASE_URL || 'http://localhost:8080';
+export const GATEWAY_BASE_URL = import.meta.env.VITE_GATEWAY_BASE_URL || 'http://localhost:8080';
 
-export const fetcher = async <T>(url: string): Promise<T> => {
+const TOKEN_STORAGE_KEY = 'danube_admin_token';
+
+export const getAuthToken = (): string => {
   try {
-    const response = await fetch(`${BASE_URL}${url}`, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      let message = `HTTP error! Status: ${response.status}`;
-      try {
-        const errorData = await response.json();
-        if (errorData && errorData.message) {
-          message = errorData.message;
-        }
-      } catch {
-        // Fallback if response is not JSON
-      }
-      throw new Error(message);
-    }
-
-    return (await response.json()) as T;
-  } catch (error) {
-    if (error instanceof Error) {
-      throw error;
-    }
-    throw new Error('An unknown error occurred');
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
   }
 };
 
-export const postJson = async <TResp, TBody = unknown>(url: string, body: TBody): Promise<TResp> => {
+export const setAuthToken = (token: string): void => {
   try {
-    const response = await fetch(`${BASE_URL}${url}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      let message = `HTTP error! Status: ${response.status}`;
-      try {
-        const errorData = await response.json();
-        if (errorData && errorData.message) {
-          message = errorData.message;
-        }
-      } catch {
-        // Fallback if response is not JSON
-      }
-      throw new Error(message);
+    const trimmed = token.trim();
+    if (trimmed) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
-
-    return (await response.json()) as TResp;
-  } catch (error) {
-    if (error instanceof Error) {
-      throw error;
-    }
-    throw new Error('An unknown error occurred');
+  } catch {
+    // Ignore storage errors
   }
+};
+
+export const clearAuthToken = (): void => {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+};
+
+function buildHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const token = getAuthToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function parseErrorMessage(response: Response): Promise<string> {
+  let message = `HTTP error! Status: ${response.status}`;
+  try {
+    const errorData = (await response.json()) as { error?: string; message?: string };
+    if (errorData?.error) {
+      message = errorData.error;
+    } else if (errorData?.message) {
+      message = errorData.message;
+    }
+  } catch {
+    // Fallback if response is not JSON
+  }
+  return message;
+}
+
+export const fetcher = async <T>(url: string, signal?: AbortSignal): Promise<T> => {
+  const response = await fetch(`${GATEWAY_BASE_URL}${url}`, {
+    headers: buildHeaders(),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+
+  return (await response.json()) as T;
+};
+
+export const postJson = async <TResp, TBody = unknown>(url: string, body: TBody): Promise<TResp> => {
+  const response = await fetch(`${GATEWAY_BASE_URL}${url}`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseErrorMessage(response));
+  }
+
+  return (await response.json()) as TResp;
 };

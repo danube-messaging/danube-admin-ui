@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './app/queryClient';
 import { router } from './app/routes';
 import { ThemeModeProvider } from './app/ThemeModeProvider';
+import { RefreshProvider } from './app/RefreshContext';
 import { ToastProvider } from './components/common/ToastContext';
 
 const rootElement = document.getElementById('root');
@@ -13,9 +14,11 @@ if (rootElement) {
     <StrictMode>
       <ThemeModeProvider>
         <QueryClientProvider client={queryClient}>
-          <ToastProvider>
-            <RouterProvider router={router} />
-          </ToastProvider>
+          <RefreshProvider>
+            <ToastProvider>
+              <RouterProvider router={router} />
+            </ToastProvider>
+          </RefreshProvider>
         </QueryClientProvider>
       </ThemeModeProvider>
     </StrictMode>

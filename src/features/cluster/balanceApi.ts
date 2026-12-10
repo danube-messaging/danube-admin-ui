@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetcher, postJson } from '../../lib/api';
+import { useRefresh } from '../../app/RefreshContext';
 
 export interface BrokerLoadInfo {
   broker_id: string;
@@ -41,10 +42,11 @@ export interface RebalanceRequest {
 }
 
 export function useClusterBalance() {
+  const { refreshIntervalMs } = useRefresh();
   return useQuery<ClusterBalanceInfo>({
     queryKey: ['cluster-balance'],
     queryFn: () => fetcher('/ui/v1/cluster/balance'),
-    refetchInterval: 10000,
+    refetchInterval: refreshIntervalMs === 0 ? false : Math.max(refreshIntervalMs, 10000),
   });
 }
 
@@ -54,7 +56,8 @@ export function useTriggerRebalance() {
     mutationFn: (body) => postJson<RebalanceResponse>('/ui/v1/cluster/rebalance', body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cluster-balance'] });
-      queryClient.invalidateQueries({ queryKey: ['cluster-page'] });
+      queryClient.invalidateQueries({ queryKey: ['clusterPage'] });
+      queryClient.invalidateQueries({ queryKey: ['topicsList'] });
     },
   });
 }

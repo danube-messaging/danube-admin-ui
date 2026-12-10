@@ -1,59 +1,74 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
+import { Box, Chip, Tooltip } from '@mui/material';
+import { useHealth } from '../../features/health/api';
 
 export const LiveIndicator: React.FC = () => {
-  const queryClient = useQueryClient();
-  const queries = queryClient.getQueryCache().getAll();
-  // If there's at least one query in the cache and it ended in an error state
-  const hasError = queries.length > 0 && queries.some((q) => q.state.status === 'error');
+  const { data, isError, isLoading } = useHealth();
 
-  const status: 'disconnected' | 'live' = hasError ? 'disconnected' : 'live';
+  let label = 'Connecting…';
+  let dotColor = 'text.disabled';
+  let chipColor: 'default' | 'success' | 'warning' | 'error' = 'default';
+  let tooltip = 'Checking console gateway health';
 
-  const getStatusColor = () => {
-    return status === 'disconnected' ? 'error.main' : 'success.main';
-  };
-
-  const getStatusText = () => {
-    return status === 'disconnected' ? 'Disconnected' : 'Live';
-  };
+  if (isError) {
+    label = 'Gateway Offline';
+    dotColor = 'error.main';
+    chipColor = 'error';
+    tooltip = 'Cannot reach danube console HTTP gateway';
+  } else if (data) {
+    if (!data.leader_reachable) {
+      label = 'Leader Unreachable';
+      dotColor = 'warning.main';
+      chipColor = 'warning';
+      tooltip = `Gateway connected (${data.broker_endpoint}), but cluster leader is unreachable`;
+    } else if (data.telemetry_source === 'prometheus') {
+      label = 'Live · Prometheus';
+      dotColor = 'success.main';
+      chipColor = 'success';
+      tooltip = `Connected to ${data.broker_endpoint} with Prometheus metrics`;
+    } else {
+      label = 'Live · Broker gRPC';
+      dotColor = 'success.main';
+      chipColor = 'success';
+      tooltip = `Connected to ${data.broker_endpoint} using direct broker gRPC telemetry`;
+    }
+  } else if (!isLoading) {
+    label = 'Live';
+    dotColor = 'success.main';
+    chipColor = 'success';
+  }
 
   return (
-    <Box display="flex" alignItems="center" gap={1.2}>
-      <Box
+    <Tooltip title={tooltip}>
+      <Chip
+        size="small"
+        variant="outlined"
+        color={chipColor}
+        label={label}
+        icon={
+          <Box
+            sx={{
+              width: 8,
+              height: 8,
+              ml: 0.75,
+              borderRadius: '50%',
+              bgcolor: dotColor,
+              animation: !isError ? 'pulse-glow 2s infinite ease-in-out' : 'none',
+              '@keyframes pulse-glow': {
+                '0%': { transform: 'scale(0.9)', opacity: 0.7 },
+                '50%': { transform: 'scale(1.15)', opacity: 1 },
+                '100%': { transform: 'scale(0.9)', opacity: 0.7 },
+              },
+            }}
+          />
+        }
         sx={{
-          width: 8,
-          height: 8,
-          borderRadius: '50%',
-          bgcolor: getStatusColor(),
-          boxShadow: (theme) => {
-            const color = getStatusColor();
-            const resolvedColor =
-              color === 'error.main'
-                ? theme.palette.error.main
-                : theme.palette.success.main;
-            return `0 0 8px ${resolvedColor}`;
-          },
-          animation: 'pulse-glow 2s infinite ease-in-out',
-          '@keyframes pulse-glow': {
-            '0%': {
-              transform: 'scale(0.95)',
-              opacity: 0.7,
-            },
-            '50%': {
-              transform: 'scale(1.1)',
-              opacity: 1,
-            },
-            '100%': {
-              transform: 'scale(0.95)',
-              opacity: 0.7,
-            },
-          },
+          fontWeight: 600,
+          fontSize: '0.75rem',
+          height: 28,
+          borderRadius: '8px',
         }}
       />
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-        {getStatusText()}
-      </Typography>
-    </Box>
+    </Tooltip>
   );
 };
