@@ -51,11 +51,11 @@ export interface ClusterPageData {
 export const CLUSTER_PAGE_KEY = 'clusterPage';
 
 export const useClusterPage = () => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<ClusterPageData>({
     queryKey: [CLUSTER_PAGE_KEY],
     queryFn: () => fetcher<ClusterPageData>('/ui/v1/cluster'),
-    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
-    staleTime: 2500,
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs,
+    staleTime: 1000,
   });
 };

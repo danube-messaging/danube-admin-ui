@@ -42,11 +42,12 @@ export interface RebalanceRequest {
 }
 
 export function useClusterBalance() {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<ClusterBalanceInfo>({
     queryKey: ['cluster-balance'],
     queryFn: () => fetcher('/ui/v1/cluster/balance'),
-    refetchInterval: refreshIntervalMs === 0 ? false : Math.max(refreshIntervalMs, 10000),
+    refetchInterval:
+      effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs === 1500 ? 1500 : Math.max(effectiveRefreshIntervalMs, 10000),
   });
 }
 

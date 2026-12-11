@@ -29,7 +29,7 @@ export const AppLayout: React.FC = () => {
   }, [desktopExpanded]);
 
   return (
-    <Box ref={layoutRef} sx={{ display: 'flex', position: 'relative', overflow: 'hidden', height: '100%', width: '100%' }}>
+    <Box ref={layoutRef} sx={{ display: 'flex', position: 'relative', minHeight: '100vh', width: '100%' }}>
       <CssBaseline />
       <TopBar onMenuClick={handleMenuClick} />
       <SideNav
@@ -42,14 +42,17 @@ export const AppLayout: React.FC = () => {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
-          width: '100%',
+          minWidth: 0,
           bgcolor: 'background.default',
           minHeight: '100vh',
+          px: { xs: 2, sm: 3, lg: 4 },
+          py: 3,
         }}
       >
         <Toolbar />
-        <Outlet />
+        <Box sx={{ maxWidth: 1440, mx: 'auto', width: '100%' }}>
+          <Outlet />
+        </Box>
       </Box>
     </Box>
   );

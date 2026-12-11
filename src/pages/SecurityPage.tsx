@@ -39,6 +39,7 @@ import { useRoles, useBindings, useRoleAction, useBindingAction } from '../featu
 import { SkeletonNamespacesPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { PageHeader } from '../components/common/PageHeader';
+import { EmptyState } from '../components/common/EmptyState';
 import { useToast } from '../components/common/ToastContext';
 
 interface TabPanelProps {
@@ -318,8 +319,18 @@ export const SecurityPage: React.FC = () => {
                 <TableBody>
                   {roles.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                        <Typography color="text.secondary">No roles found.</Typography>
+                      <TableCell colSpan={4}>
+                        <EmptyState
+                          icon={<SecurityIcon />}
+                          title="No RBAC Roles Defined"
+                          description="Create custom roles with granular Danube permissions or enable RBAC on the broker."
+                          action={
+                            <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setCreateRoleOpen(true)}>
+                              Create Role
+                            </Button>
+                          }
+                          py={4}
+                        />
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -386,8 +397,18 @@ export const SecurityPage: React.FC = () => {
                 <TableBody>
                   {bindings.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
-                        <Typography color="text.secondary">No bindings found.</Typography>
+                      <TableCell colSpan={6}>
+                        <EmptyState
+                          icon={<SecurityIcon />}
+                          title="No Role Bindings Defined"
+                          description="Bind RBAC roles to users or service accounts at cluster, namespace, or topic scope."
+                          action={
+                            <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setCreateBindingOpen(true)}>
+                              Create Binding
+                            </Button>
+                          }
+                          py={4}
+                        />
                       </TableCell>
                     </TableRow>
                   ) : (

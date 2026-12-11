@@ -5,8 +5,9 @@ Guidance for coding agents working on the Danube Admin web console.
 ## Repository Structure
 
 - `src/lib/api.ts` — `GATEWAY_BASE_URL` (`VITE_GATEWAY_BASE_URL`), `fetcher`, `postJson`, Bearer token helpers (`localStorage["danube_admin_token"]`), and backend `{"error": "..."}` extraction.
-- `src/app/` — `routes.tsx`, `theme.ts`, `ThemeModeProvider.tsx`, `RefreshContext.tsx`, `queryClient.ts`.
-- `src/components/layout/` — `AppLayout.tsx`, `TopBar.tsx` (health pill, auto-refresh selector, Bearer token modal, theme toggle), `SideNav.tsx` (single `NAV_ITEMS` array).
+- `src/app/` — `routes.tsx`, `theme.ts`, `ThemeModeProvider.tsx`, `RefreshContext.tsx` (auto-refresh interval + temporary `boostPolling()` after actions), `queryClient.ts`.
+- `src/components/common/` — `PageHeader.tsx`, `BrokerIdBadge.tsx` (shortened 19-digit IDs + full-ID tooltip + copy), `EmptyState.tsx`, `LiveIndicator.tsx`, `SkeletonLoader.tsx`, `ToastContext.tsx`, `format.ts`.
+- `src/components/layout/` — `AppLayout.tsx`, `TopBar.tsx` (Quick Jump trigger, syncing badge, health pill, auto-refresh selector, Bearer token modal, theme toggle), `QuickJumpDialog.tsx` (`Ctrl+K` / `Cmd+K` jump dialog), `SideNav.tsx` (single `NAV_ITEMS` array).
 - `src/components/cluster/` — `ClusterTopology.tsx` (interactive Raft & broker diagram), `BrokerCard.tsx` (status-colored border, live msg/s & I/O rate, clients, actions).
 - `src/features/` — TanStack Query hooks matching `danube/danube-admin/src/server/ui/*`:
   - `health/api.ts` (`GET /ui/v1/health`)
@@ -26,8 +27,8 @@ Guidance for coding agents working on the Danube Admin web console.
 ## Verification Commands
 
 ```bash
-pnpm run lint
-pnpm run build
+npm run lint
+npm run build
 ```
 
 ## Previewing Locally

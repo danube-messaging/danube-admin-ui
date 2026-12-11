@@ -1,7 +1,7 @@
 import { createTheme, alpha } from '@mui/material/styles';
 import { brand, gray, green, orange, red } from './themePrimitives';
 
-// Create theme with CSS variables support for better dark mode (MUI v7)
+// Layered surface theme with crisp 1px hairlines (MUI v7 CSS variables)
 const theme = createTheme({
   cssVariables: {
     colorSchemeSelector: 'data-mui-color-scheme',
@@ -11,45 +11,45 @@ const theme = createTheme({
     light: {
       palette: {
         primary: {
-          light: 'hsl(250, 95%, 78%)',
-          main: 'hsl(250, 95%, 60%)', // violet primary
-          dark: 'hsl(250, 95%, 45%)',
+          light: '#818cf8',
+          main: '#4f46e5',
+          dark: '#3730a3',
           contrastText: '#ffffff',
         },
         info: {
           light: brand[100],
-          main: brand[300],
-          dark: brand[600],
-          contrastText: gray[50],
+          main: brand[400],
+          dark: brand[700],
+          contrastText: '#ffffff',
         },
         warning: {
           light: orange[300],
-          main: 'hsl(35, 92%, 50%)',
+          main: '#d97706',
           dark: orange[800],
         },
         error: {
           light: red[300],
-          main: red[400],
+          main: '#dc2626',
           dark: red[800],
         },
         success: {
           light: green[300],
-          main: 'hsl(142, 70%, 45%)',
+          main: '#16a34a',
           dark: green[800],
         },
         grey: gray,
-        divider: 'hsla(217, 19%, 27%, 0.15)',
+        divider: 'rgba(15, 23, 42, 0.09)',
         background: {
-          default: 'hsl(220, 30%, 98%)',
-          paper: 'hsla(220, 30%, 95%, 0.7)',
+          default: '#f8fafc',
+          paper: '#ffffff',
         },
         text: {
-          primary: gray[800],
-          secondary: gray[600],
+          primary: '#0f172a',
+          secondary: '#475569',
         },
         action: {
-          hover: alpha(gray[200], 0.2),
-          selected: alpha(gray[200], 0.3),
+          hover: alpha('#0f172a', 0.04),
+          selected: alpha('#4f46e5', 0.08),
         },
       },
     },
@@ -57,56 +57,56 @@ const theme = createTheme({
       palette: {
         primary: {
           contrastText: '#ffffff',
-          light: 'hsl(250, 95%, 78%)',
-          main: 'hsl(250, 95%, 68%)', // Vibrant electric violet
-          dark: 'hsl(250, 95%, 55%)',
+          light: '#818cf8',
+          main: '#6366f1',
+          dark: '#4f46e5',
         },
         info: {
-          contrastText: brand[300],
-          light: brand[500],
-          main: brand[700],
-          dark: brand[900],
+          contrastText: '#e0f2fe',
+          light: '#38bdf8',
+          main: '#0284c7',
+          dark: '#0369a1',
         },
         warning: {
-          light: orange[400],
-          main: 'hsl(35, 92%, 50%)', // Warm amber
+          light: orange[300],
+          main: '#f59e0b',
           dark: orange[700],
         },
         error: {
-          light: red[400],
-          main: red[500],
+          light: red[300],
+          main: '#ef4444',
           dark: red[700],
         },
         success: {
-          light: green[400],
-          main: 'hsl(142, 70%, 45%)', // Emerald green
+          light: green[300],
+          main: '#22c55e',
           dark: green[700],
         },
         grey: gray,
-        divider: 'hsla(217, 19%, 27%, 0.35)',
+        divider: 'rgba(148, 163, 184, 0.14)',
         background: {
-          default: 'hsl(222, 47%, 4%)', // Deep space blue/black
-          paper: 'hsla(222, 40%, 7%, 0.7)', // Semi-transparent dark charcoal
+          default: '#090d16',
+          paper: '#111827',
         },
         text: {
-          primary: '#ffffff',
-          secondary: 'hsl(215, 15%, 75%)',
+          primary: '#f8fafc',
+          secondary: '#94a3b8',
         },
         action: {
-          hover: alpha(gray[600], 0.2),
-          selected: alpha(gray[600], 0.3),
+          hover: alpha('#94a3b8', 0.08),
+          selected: alpha('#6366f1', 0.14),
         },
       },
     },
   },
   typography: {
     fontFamily: 'Inter, sans-serif',
-    h1: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '3rem', fontWeight: 600, lineHeight: 1.2, letterSpacing: -0.5 },
-    h2: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '2.25rem', fontWeight: 600, lineHeight: 1.2 },
-    h3: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.875rem', lineHeight: 1.2 },
-    h4: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.5 },
-    h5: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.25rem', fontWeight: 600 },
-    h6: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.125rem', fontWeight: 600 },
+    h1: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '2.5rem', fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.5 },
+    h2: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '2rem', fontWeight: 700, lineHeight: 1.2 },
+    h3: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.65rem', fontWeight: 600, lineHeight: 1.25 },
+    h4: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.45rem', fontWeight: 700, lineHeight: 1.35 },
+    h5: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.15rem', fontWeight: 700 },
+    h6: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontSize: '1.02rem', fontWeight: 600 },
     button: { fontFamily: 'Outfit, "Plus Jakarta Sans", sans-serif', fontWeight: 600 },
   },
   shape: {
@@ -121,11 +121,9 @@ const theme = createTheme({
           border: '1px solid',
           borderColor: theme.vars.palette.divider,
           backgroundColor: theme.vars.palette.background.paper,
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.05)',
+          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
           ...theme.applyStyles('dark', {
-            boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+            boxShadow: 'none',
           }),
         }),
       },
@@ -135,6 +133,23 @@ const theme = createTheme({
         root: {
           backgroundImage: 'none',
           borderRadius: 12,
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: ({ theme }) => ({
+          borderRadius: 14,
+          border: '1px solid',
+          borderColor: theme.vars.palette.divider,
+        }),
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          fontSize: '0.75rem',
+          borderRadius: 8,
         },
       },
     },

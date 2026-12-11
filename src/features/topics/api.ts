@@ -41,7 +41,7 @@ export interface TopicRow {
 const TOPICS_LIST_KEY = 'topicsList';
 
 export const useTopicsList = () => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<{ rows: TopicRow[]; errors: string[]; timestamp: string }>({
     queryKey: [TOPICS_LIST_KEY],
     queryFn: async () => {
@@ -62,7 +62,7 @@ export const useTopicsList = () => {
       }
       return { rows, errors: data.errors || [], timestamp: data.timestamp };
     },
-    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
-    staleTime: 2500,
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs,
+    staleTime: 1000,
   });
 };

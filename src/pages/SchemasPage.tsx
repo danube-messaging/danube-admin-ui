@@ -9,6 +9,7 @@ import { useSchemasList, type SchemaSummary } from '../features/schemas/api';
 import { SkeletonTable } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { PageHeader } from '../components/common/PageHeader';
+import { EmptyState } from '../components/common/EmptyState';
 
 export const SchemasPage: React.FC = () => {
   const navigate = useNavigate();
@@ -176,27 +177,36 @@ export const SchemasPage: React.FC = () => {
       </Card>
 
       <Card variant="outlined" sx={{ borderRadius: 2 }}>
-        <Box sx={{ height: 500, width: '100%' }}>
-          <DataGrid
-            rows={subjects}
-            getRowId={(row) => row.subject}
-            columns={columns}
-            slots={{ toolbar: QuickToolbar }}
-            initialState={{
-              pagination: {
-                paginationModel: { pageSize: 10 }
-              }
-            }}
-            pageSizeOptions={[10, 20, 50]}
-            disableRowSelectionOnClick
-            onRowClick={(params) => navigate(`/schemas/${encodeURIComponent(params.row.subject)}`)}
-            sx={{
-              border: 0,
-              '& .MuiDataGrid-row': { cursor: 'pointer' },
-              '& .MuiDataGrid-cell:focus': { outline: 'none' }
-            }}
+        {subjects.length === 0 ? (
+          <EmptyState
+            icon={<SchemaIcon />}
+            title="No Registered Schemas"
+            description="Register Avro, JSON Schema, or Protobuf subjects via your producers or the danube CLI to enforce payload validation."
+            codeHint="danube schema register --subject orders --type json_schema --file schema.json"
           />
-        </Box>
+        ) : (
+          <Box sx={{ height: 500, width: '100%' }}>
+            <DataGrid
+              rows={subjects}
+              getRowId={(row) => row.subject}
+              columns={columns}
+              slots={{ toolbar: QuickToolbar }}
+              initialState={{
+                pagination: {
+                  paginationModel: { pageSize: 10 },
+                },
+              }}
+              pageSizeOptions={[10, 20, 50]}
+              disableRowSelectionOnClick
+              onRowClick={(params) => navigate(`/schemas/${encodeURIComponent(params.row.subject)}`)}
+              sx={{
+                border: 0,
+                '& .MuiDataGrid-row': { cursor: 'pointer' },
+                '& .MuiDataGrid-cell:focus': { outline: 'none' },
+              }}
+            />
+          </Box>
+        )}
       </Card>
     </Box>
   );

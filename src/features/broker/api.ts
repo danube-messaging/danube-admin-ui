@@ -72,13 +72,13 @@ export interface BrokerLogsResponse {
 }
 
 export const useBrokerPage = (brokerId: string | undefined) => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<BrokerPageData>({
     queryKey: ['broker', brokerId],
     queryFn: () => fetcher<BrokerPageData>(`/ui/v1/brokers/${encodeURIComponent(brokerId || '')}`),
     enabled: !!brokerId,
-    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
-    staleTime: 2500,
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs,
+    staleTime: 1000,
   });
 };
 
@@ -86,7 +86,7 @@ export const useBrokerSeries = (
   brokerId: string | undefined,
   range: { from: number; to: number; step: string }
 ) => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<BrokerSeriesResponse>({
     queryKey: ['brokerSeries', brokerId, range.to - range.from, range.step],
     queryFn: () => {
@@ -99,7 +99,7 @@ export const useBrokerSeries = (
       );
     },
     enabled: !!brokerId,
-    refetchInterval: refreshIntervalMs === 0 ? false : Math.max(refreshIntervalMs, 5000),
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : Math.max(effectiveRefreshIntervalMs, 5000),
   });
 };
 
