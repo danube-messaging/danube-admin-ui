@@ -4,7 +4,7 @@ Guidance for coding agents working on the Danube Admin web console.
 
 ## Repository Structure
 
-- `src/lib/api.ts` — `GATEWAY_BASE_URL` (`VITE_GATEWAY_BASE_URL`), `fetcher`, `postJson`, Bearer token helpers (`localStorage["danube_admin_token"]`), and backend `{"error": "..."}` extraction.
+- `src/lib/api.ts` — `GATEWAY_BASE_URL` (reads runtime `window.__DANUBE_CONFIG__?.VITE_GATEWAY_BASE_URL` from `public/config.js` / `docker-entrypoint.sh`, falling back to `import.meta.env.VITE_GATEWAY_BASE_URL`), `fetcher`, `postJson`, Bearer token helpers (`localStorage["danube_admin_token"]`), and backend `{"error": "..."}` extraction.
 - `src/app/` — `routes.tsx`, `theme.ts`, `ThemeModeProvider.tsx`, `RefreshContext.tsx` (auto-refresh interval + temporary `boostPolling()` after actions), `queryClient.ts`.
 - `src/components/common/` — `PageHeader.tsx`, `BrokerIdBadge.tsx` (shortened 19-digit IDs + full-ID tooltip + copy), `EmptyState.tsx`, `LiveIndicator.tsx`, `SkeletonLoader.tsx`, `ToastContext.tsx`, `format.ts`.
 - `src/components/layout/` — `AppLayout.tsx`, `TopBar.tsx` (Quick Jump trigger, syncing badge, health pill, auto-refresh selector, Bearer token modal, theme toggle), `QuickJumpDialog.tsx` (`Ctrl+K` / `Cmd+K` jump dialog), `SideNav.tsx` (single `NAV_ITEMS` array).
@@ -33,25 +33,42 @@ npm run build
 
 ## Previewing Locally
 
-Run the local broker, updated `danube console` gateway, and Vite dev server together:
+Use `../danube/Makefile` to run a full 3-broker Raft cluster and `danube console` gateway, alongside the Vite dev server:
 
 ```bash
-# Terminal 1: local Danube single-node broker (built from ../danube)
-/home/danr/danube_stream/danube/target/debug/danube up cluster --single-node --data-dir /tmp/danube-preview --listen 127.0.0.1:6650 --metrics-listen 127.0.0.1:9040
+# Terminal 1: 3-node Danube Raft cluster + danube console gateway (from ../danube)
+cd /home/danr/danube_stream/danube
+make brokers          # builds release binary and starts 3 brokers (client 6650-6652, admin 50051-50053, raft 7650-7652, metrics 9040-9042)
+make cluster-status   # verify 3-node Raft quorum and leader
+make admin            # starts danube console on :8080 connected to 127.0.0.1:50051 (auto-falls back to broker gRPC GetMetricsSnapshot without Prometheus)
 
-# Terminal 2: updated danube console HTTP gateway (auto-falls back to broker gRPC when Prometheus is absent)
-/home/danr/danube_stream/danube/target/debug/danube console --listen 127.0.0.1:8080 --endpoint http://127.0.0.1:6650 --cors-allow-origin http://localhost:5173
+# Optional Prometheus on :9090 scraping ports 9040-9042 (Docker required)
+make prom
 
-# Terminal 3: UI dev server (http://localhost:5173)
+# Optional broker failover testing
+make broker-kill ID=2
+make broker-start ID=2
+
+# Terminal 2: UI dev server (http://localhost:5173)
 cd /home/danr/danube_stream/danube-admin-ui && npm run dev -- --host 0.0.0.0 --port 5173
 ```
 
-Optionally seed topics, schemas, subscriptions, and live message traffic using `../loadtest_danube`:
+Optionally seed topics, schemas, subscriptions, and sample metrics across the 3 brokers using short `../loadtest_danube` runs (short durations keep the laptop idle after seeding):
 
 ```bash
 cd /home/danr/danube_stream/loadtest_danube
-go run ./cmd/loadtest run --config scenarios/06_schema_enforced.yaml --duration 10s --warmup 2s --drain 2s
-go run ./cmd/loadtest run --config scenarios/02_reliable_wal.yaml --duration 10s --warmup 2s --drain 2s
-go run ./cmd/loadtest run --config scenarios/03_fanout.yaml --duration 20m --warmup 1s --drain 2s
+go run ./cmd/loadtest run --config scenarios/06_schema_enforced.yaml --duration 8s --warmup 2s --drain 2s
+go run ./cmd/loadtest run --config scenarios/02_reliable_wal.yaml --duration 8s --warmup 2s --drain 2s
+go run ./cmd/loadtest run --config scenarios/03_fanout.yaml --duration 8s --warmup 2s --drain 2s
+go run ./cmd/loadtest run --config scenarios/04_key_shared.yaml --duration 8s --warmup 2s --drain 2s
+```
+
+Stop the local cluster when finished:
+
+```bash
+cd /home/danr/danube_stream/danube
+make admin-clean && make brokers-clean
+# If Prometheus was started:
+make prom-clean
 ```
 

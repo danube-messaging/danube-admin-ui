@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -20,28 +23,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: 'npm'
 
-      - name: Install pnpm (global)
-        run: npm i -g pnpm@9
-
-      - name: Verify pnpm
-        run: pnpm -v
-
-      - name: Install patch-package (global)
-        run: npm i -g patch-package@8
-
-      # Optional: Add pnpm store cache later once pnpm is installed
-      # - name: Cache pnpm store
-      #   uses: actions/cache@v4
-      #   with:
-      #     path: ~/.pnpm-store
-      #     key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install dependencies (pnpm)
-        run: pnpm install --no-frozen-lockfile
+      - name: Install dependencies
+        run: npm ci
 
       - name: Lint
-        run: pnpm run lint
+        run: npm run lint
 
       - name: Build
-        run: pnpm run build
+        run: npm run build
