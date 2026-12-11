@@ -8,3 +8,4 @@ window.__DANUBE_CONFIG__ = {
   VITE_GATEWAY_BASE_URL: "${ESCAPED_URL}"
 };
 EOF
+
