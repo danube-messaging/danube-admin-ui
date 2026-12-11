@@ -8,6 +8,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { SkeletonNamespacesPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { PageHeader } from '../components/common/PageHeader';
+import { EmptyState } from '../components/common/EmptyState';
 
 export const NamespacesPage: React.FC = () => {
   const { data, isLoading, error, refetch } = useNamespaces();
@@ -60,6 +61,16 @@ export const NamespacesPage: React.FC = () => {
       />
 
       <Stack spacing={3}>
+        {namespaces.length === 0 && (
+          <Card variant="outlined">
+            <EmptyState
+              icon={<StorageIcon />}
+              title="No Namespaces Found"
+              description="Namespaces isolate topics and policies across teams or environments."
+              codeHint="danube namespaces create <name>"
+            />
+          </Card>
+        )}
         {namespaces.map((ns) => {
           const partitionRe = /-part-\d+$/;
           const normalTopics = (ns.topics || []).filter((t) => !partitionRe.test(t));

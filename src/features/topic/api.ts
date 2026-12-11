@@ -83,7 +83,7 @@ export interface TopicPageData {
 }
 
 export const useTopicPage = (topicName: string | undefined) => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<TopicPageData>({
     queryKey: ['topic', topicName],
     queryFn: () => {
@@ -93,7 +93,7 @@ export const useTopicPage = (topicName: string | undefined) => {
       return fetcher<TopicPageData>(`/ui/v1/topics/${encodeURIComponent(topicName)}`);
     },
     enabled: !!topicName,
-    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
-    staleTime: 2500,
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs,
+    staleTime: 1000,
   });
 };

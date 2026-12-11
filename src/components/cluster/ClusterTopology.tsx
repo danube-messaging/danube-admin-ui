@@ -14,7 +14,8 @@ import HubIcon from '@mui/icons-material/Hub';
 import SyncIcon from '@mui/icons-material/Sync';
 import type { ClusterBroker } from '../../features/cluster/api';
 import type { RaftStatus } from '../../features/cluster/raftApi';
-import { formatRate } from '../common/format';
+import { formatRate, formatShortId } from '../common/format';
+import { EmptyState } from '../common/EmptyState';
 
 interface ClusterTopologyProps {
   nodeIds: string[];
@@ -48,8 +49,9 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
   const followers = nodeIds.filter((id) => id !== leaderId);
   const leaderBroker = leaderId ? brokers.find((b) => b.broker_id === leaderId) : undefined;
 
-  const renderNodePill = (id: string, isLeaderNode: boolean) => {
+  const renderNodePill = (id: string, isLeaderNode: boolean, centeredSingle = false) => {
     const broker = brokers.find((b) => b.broker_id === id);
+    const statusLower = (broker?.broker_status || '').toLowerCase();
     const raftRole = isLeaderNode
       ? 'Leader'
       : raft?.voters.includes(id)
@@ -60,22 +62,32 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
     const topics = broker?.stats?.topics_owned ?? 0;
     const msgRate = (broker?.stats?.messages_in_rate ?? 0) + (broker?.stats?.messages_out_rate ?? 0);
     const loadPct = broker ? Math.round((topics / totalTopics) * 100) : 0;
+    const isPulsing = statusLower === 'active' || statusLower === 'draining';
 
     return (
       <Tooltip
         key={id}
-        title={broker ? `Inspect Broker ${id} (${broker.broker_addr})` : `Raft node ${id} (not registered as broker)`}
+        title={
+          broker
+            ? `Broker ${id} (${broker.broker_addr}) — click to inspect`
+            : `Raft node ${id} (not registered as broker)`
+        }
       >
         <Box
           onClick={() => broker && onSelectBroker(id)}
           sx={{
-            minWidth: isLeaderNode ? 250 : 210,
-            maxWidth: 280,
+            minWidth: centeredSingle ? 300 : isLeaderNode ? 250 : 205,
+            maxWidth: centeredSingle ? 380 : 265,
             p: 1.75,
             borderRadius: '12px',
             border: '1px solid',
-            borderColor: isLeaderNode ? 'rgba(255, 179, 0, 0.55)' : 'divider',
-            bgcolor: isLeaderNode ? 'rgba(255, 179, 0, 0.05)' : 'action.hover',
+            borderColor:
+              statusLower === 'draining'
+                ? 'warning.main'
+                : isLeaderNode
+                  ? 'rgba(245, 158, 11, 0.55)'
+                  : 'divider',
+            bgcolor: isLeaderNode ? 'rgba(245, 158, 11, 0.05)' : 'action.hover',
             cursor: broker ? 'pointer' : 'default',
             transition: 'transform 150ms ease, border-color 150ms ease',
             '&:hover': broker
@@ -95,20 +107,31 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
                   borderRadius: '50%',
                   bgcolor: statusDotColor(broker?.broker_status),
                   flexShrink: 0,
+                  animation: isPulsing ? 'topo-pulse 2s infinite ease-in-out' : 'none',
+                  '@keyframes topo-pulse': {
+                    '0%': { opacity: 0.7, transform: 'scale(0.95)' },
+                    '50%': { opacity: 1, transform: 'scale(1.15)' },
+                    '100%': { opacity: 0.7, transform: 'scale(0.95)' },
+                  },
                 }}
               />
               <Typography variant="subtitle2" fontWeight={700} fontFamily="monospace">
-                {id}
+                {formatShortId(id)}
               </Typography>
             </Stack>
-            <Chip
-              size="small"
-              icon={isLeaderNode ? <StarIcon sx={{ fontSize: '0.8rem !important', color: '#ffb300' }} /> : undefined}
-              label={raftRole}
-              variant="outlined"
-              color={isLeaderNode ? 'warning' : raftRole === 'Voter' ? 'primary' : 'default'}
-              sx={{ height: 20, fontSize: '0.7rem' }}
-            />
+            <Stack direction="row" gap={0.5} alignItems="center">
+              {statusLower === 'draining' && (
+                <Chip size="small" color="warning" label="Draining" sx={{ height: 20, fontSize: '0.68rem' }} />
+              )}
+              <Chip
+                size="small"
+                icon={isLeaderNode ? <StarIcon sx={{ fontSize: '0.8rem !important', color: '#f59e0b' }} /> : undefined}
+                label={raftRole}
+                variant="outlined"
+                color={isLeaderNode ? 'warning' : raftRole === 'Voter' ? 'primary' : 'default'}
+                sx={{ height: 20, fontSize: '0.7rem' }}
+              />
+            </Stack>
           </Stack>
 
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1, fontFamily: 'monospace' }}>
@@ -119,14 +142,14 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
             <Typography variant="caption" color="text.secondary">
               Topics: <strong>{topics}</strong> ({loadPct}%)
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               {formatRate(msgRate)}
             </Typography>
           </Stack>
           <LinearProgress
             variant="determinate"
             value={Math.min(100, loadPct)}
-            color={isLeaderNode ? 'warning' : 'primary'}
+            color={statusLower === 'draining' ? 'warning' : isLeaderNode ? 'warning' : 'primary'}
             sx={{ height: 4, borderRadius: 2, bgcolor: 'background.default' }}
           />
         </Box>
@@ -134,9 +157,54 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
     );
   };
 
+  const renderDynamicConnectors = () => {
+    const count = followers.length;
+    if (count === 0) return null;
+    if (count === 1) {
+      return (
+        <Box sx={{ width: 40, height: 28, display: 'flex', justifyContent: 'center' }}>
+          <svg width="40" height="28" viewBox="0 0 40 28">
+            <line x1="20" y1="0" x2="20" y2="28" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" />
+          </svg>
+        </Box>
+      );
+    }
+
+    const width = 600;
+    const positions = followers.map((fid, i) => ({
+      fid,
+      x: ((i + 0.5) / count) * width,
+      isLearner: Boolean(raft?.learners.includes(fid)),
+    }));
+    const minX = positions[0].x;
+    const maxX = positions[positions.length - 1].x;
+
+    return (
+      <Box sx={{ width: '100%', maxWidth: 680, height: 32, display: 'flex', justifyContent: 'center' }}>
+        <svg width="100%" height="32" viewBox={`0 0 ${width} 32`} preserveAspectRatio="none">
+          <line x1={width / 2} y1="0" x2={width / 2} y2="16" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" />
+          <line x1={minX} y1="16" x2={maxX} y2="16" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" />
+          {positions.map((pos) => (
+            <line
+              key={pos.fid}
+              x1={pos.x}
+              y1="16"
+              x2={pos.x}
+              y2="32"
+              stroke="currentColor"
+              strokeOpacity="0.28"
+              strokeWidth="2"
+              strokeDasharray={pos.isLearner ? '4 4' : undefined}
+            />
+          ))}
+        </svg>
+      </Box>
+    );
+  };
+
   return (
-    <Card variant="outlined" sx={{ mb: 3 }}>
-      <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+    <Card variant="outlined" sx={{ height: '100%' }}>
+      <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column', '&:last-child': { pb: 2.5 } }}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           justifyContent="space-between"
@@ -164,7 +232,13 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
               color="primary"
             />
             <Chip
-              label={`Metrics: ${telemetrySource === 'prometheus' ? 'Prometheus' : telemetrySource === 'grpc' ? 'Broker gRPC' : 'Unavailable'}`}
+              label={
+                telemetrySource === 'prometheus'
+                  ? 'Metrics: Prometheus'
+                  : telemetrySource === 'grpc'
+                    ? 'Metrics: Broker gRPC'
+                    : 'Metrics: Unavailable'
+              }
               size="small"
               variant="outlined"
               color={telemetrySource === 'none' ? 'warning' : 'success'}
@@ -173,36 +247,27 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
         </Stack>
 
         {nodeIds.length === 0 ? (
-          <Box sx={{ py: 4, textAlign: 'center', color: 'text.secondary' }}>
-            <Typography variant="body2">No cluster nodes reported yet.</Typography>
-          </Box>
+          <EmptyState
+            icon={<HubIcon />}
+            title="No Cluster Nodes Discovered"
+            description="Waiting for Danube brokers to register in Raft consensus."
+            py={4}
+          />
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 1 }}>
-            {/* Leader Node */}
-            {leaderId && (leaderBroker || raft) && renderNodePill(leaderId, true)}
-
-            {/* Visual Connector Lines when Followers Exist */}
-            {leaderId && followers.length > 0 && (
-              <Box sx={{ width: '100%', maxWidth: 680, height: 32, display: 'flex', justifyContent: 'center' }}>
-                <svg width="100%" height="32" viewBox="0 0 600 32" preserveAspectRatio="none">
-                  <line x1="300" y1="0" x2="300" y2="16" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                  <line x1="100" y1="16" x2="500" y2="16" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                  <line x1="100" y1="16" x2="100" y2="32" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                  <line x1="300" y1="16" x2="300" y2="32" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                  <line x1="500" y1="16" x2="500" y2="32" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                </svg>
-              </Box>
-            )}
-
-            {/* Follower / Learner Nodes */}
+          <Box
+            sx={{
+              flexGrow: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              py: 1,
+            }}
+          >
+            {leaderId && (leaderBroker || raft) && renderNodePill(leaderId, true, followers.length === 0)}
+            {leaderId && renderDynamicConnectors()}
             {followers.length > 0 && (
-              <Stack
-                direction="row"
-                flexWrap="wrap"
-                justifyContent="center"
-                gap={2}
-                sx={{ width: '100%' }}
-              >
+              <Stack direction="row" flexWrap="wrap" justifyContent="center" gap={2} sx={{ width: '100%' }}>
                 {followers.map((fid) => renderNodePill(fid, false))}
               </Stack>
             )}
@@ -212,4 +277,3 @@ export const ClusterTopology: React.FC<ClusterTopologyProps> = ({
     </Card>
   );
 };
-

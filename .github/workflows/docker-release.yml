@@ -3,10 +3,38 @@ name: Release Docker image
 on:
   push:
     tags:
-      - "*"
+      - "v*"
+
+concurrency:
+  group: docker-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
   docker-build:
+    needs: [verify]
     strategy:
       fail-fast: false
       matrix:
@@ -45,14 +73,13 @@ jobs:
             type=raw,value=latest,enable=true
 
       - name: Build and push image (${{ matrix.arch }})
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           platforms: ${{ matrix.platform }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/danube-admin-ui:${{ github.ref_name }}-${{ matrix.arch }}
-            ghcr.io/${{ github.repository_owner }}/danube-admin-ui:latest-${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=ui-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=ui-${{ matrix.arch }}
@@ -104,6 +131,8 @@ jobs:
 
           Image: ghcr.io/${{ github.repository_owner }}/danube-admin-ui:${{ github.ref_name }} (multi-arch)
 
+          Designed for Danube `v0.19+` (`danube console` backend). `VITE_GATEWAY_BASE_URL` is applied at container startup via `/config.js`.
+
           ### Run with Docker
 
           ```bash
@@ -134,4 +163,4 @@ jobs:
           prerelease: false
           make_latest: true
           fail_on_unmatched_files: false
-          generate_release_notes: false
+          generate_release_notes: true

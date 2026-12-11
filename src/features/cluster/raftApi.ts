@@ -13,11 +13,11 @@ export interface RaftStatus {
 }
 
 export function useRaftStatus() {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<RaftStatus>({
     queryKey: ['raft-status'],
     queryFn: () => fetcher('/ui/v1/cluster/raft'),
-    refetchInterval: refreshIntervalMs === 0 ? false : refreshIntervalMs,
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs,
   });
 }
 

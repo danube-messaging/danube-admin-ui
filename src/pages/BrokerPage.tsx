@@ -10,6 +10,7 @@ import {
   Grid,
   IconButton,
   InputLabel,
+  LinearProgress,
   MenuItem,
   Select,
   Stack,
@@ -45,6 +46,8 @@ import SyncIcon from '@mui/icons-material/Sync';
 import TrafficIcon from '@mui/icons-material/SwapCallsOutlined';
 import PeopleIcon from '@mui/icons-material/PeopleOutline';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import TopicIcon from '@mui/icons-material/TopicOutlined';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLongOutlined';
 
 import {
   useBrokerLogs,
@@ -53,12 +56,15 @@ import {
   type BrokerSeriesItem,
   type BrokerTopic,
 } from '../features/broker/api';
+import { useClusterPage } from '../features/cluster/api';
 import { useClusterActions } from '../features/cluster/ClusterActions';
 import { useTopicActions } from '../features/topics/TopicsActions';
 import { SkeletonBrokerPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { PageHeader } from '../components/common/PageHeader';
-import { formatBytes, formatRate, formatTimestamp } from '../components/common/format';
+import { BrokerIdBadge } from '../components/common/BrokerIdBadge';
+import { EmptyState } from '../components/common/EmptyState';
+import { formatBytes, formatRate, formatShortId, formatTimestamp } from '../components/common/format';
 
 type BrokerTopicRow = {
   id: string;
@@ -110,9 +116,16 @@ export const BrokerPage: React.FC = () => {
   const [logLevel, setLogLevel] = useState<string>('ALL');
   const [logSearch, setLogSearch] = useState<string>('');
 
+  const { data: clusterData } = useClusterPage();
   const { data, isLoading, error, refetch } = useBrokerPage(id);
   const seriesQuery = useBrokerSeries(id, range);
   const logsQuery = useBrokerLogs(id, { level: logLevel, contains: logSearch, limit: 200 });
+
+  const clusterBrokers = clusterData?.brokers || [];
+  const activeBrokerCount = clusterBrokers.filter(
+    (b) => (b.broker_status || '').toLowerCase() === 'active'
+  ).length;
+  const canMultiBrokerOps = activeBrokerCount >= 2;
 
   const {
     openUnloadDialog: openBrokerUnload,
@@ -121,7 +134,10 @@ export const BrokerPage: React.FC = () => {
   } = useClusterActions({ invalidateKeys: [['broker', id]] });
 
   const { openCreateDialog, openUnloadDialog, openDeleteDialog, Dialogs: TopicDialogs } =
-    useTopicActions({ invalidateKeys: [['broker', id]] });
+    useTopicActions({
+      invalidateKeys: [['broker', id]],
+      activeBrokerCount,
+    });
 
   const msgSeries = useMemo(() => {
     const list = seriesQuery.data?.series || [];
@@ -155,7 +171,7 @@ export const BrokerPage: React.FC = () => {
   const { broker, metrics, topics, errors } = data || {};
   const statusLower = (broker?.broker_status || '').toLowerCase();
   const canActivate = statusLower === 'drained' || statusLower === 'draining';
-  const canUnload = statusLower === 'active';
+  const canUnload = statusLower === 'active' && canMultiBrokerOps;
 
   const topicRows: BrokerTopicRow[] = ((topics as BrokerTopic[]) || []).map((t) => ({
     id: t.name,
@@ -200,18 +216,21 @@ export const BrokerPage: React.FC = () => {
       align: 'right',
       headerAlign: 'right',
       renderCell: (params: GridRenderCellParams<BrokerTopicRow>) => (
-        <Tooltip title="Unload topic to another broker">
-          <IconButton
-            color="primary"
-            aria-label="move topic"
-            size="small"
-            onClick={(e: React.MouseEvent) => {
-              e.stopPropagation();
-              openUnloadDialog(String(params.row.name));
-            }}
-          >
-            <MoveIcon fontSize="small" />
-          </IconButton>
+        <Tooltip title={canMultiBrokerOps ? 'Move topic to another broker' : 'Requires 2+ active brokers'}>
+          <span>
+            <IconButton
+              color="primary"
+              aria-label="move topic"
+              size="small"
+              disabled={!canMultiBrokerOps}
+              onClick={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                openUnloadDialog(String(params.row.name), id);
+              }}
+            >
+              <MoveIcon fontSize="small" />
+            </IconButton>
+          </span>
         </Tooltip>
       ),
     },
@@ -242,6 +261,7 @@ export const BrokerPage: React.FC = () => {
   ];
 
   const logEntries = logsQuery.data?.entries || [];
+  const resolvedId = broker?.broker_id || id || '';
 
   return (
     <Box>
@@ -255,16 +275,26 @@ export const BrokerPage: React.FC = () => {
         </Box>
       )}
 
+      {statusLower === 'draining' && (
+        <Alert severity="warning" sx={{ mb: 2.5 }}>
+          <Typography variant="body2" fontWeight={600} mb={0.75}>
+            Broker is draining — migrating {metrics?.topics_owned ?? 0} remaining topic(s) to peer brokers…
+          </Typography>
+          <LinearProgress color="warning" sx={{ height: 5, borderRadius: 2 }} />
+        </Alert>
+      )}
+
       <PageHeader
-        title={`Broker ${broker?.broker_id || id}`}
+        title={`Broker ${formatShortId(resolvedId)}`}
         subtitle={`${broker?.broker_addr || ''} · Admin ${broker?.admin_addr || '—'}`}
         icon={<DnsIcon />}
         breadcrumbs={[
           { label: 'Cluster', to: '/cluster' },
-          { label: `Broker ${broker?.broker_id || id}` },
+          { label: `Broker ${formatShortId(resolvedId)}` },
         ]}
         badges={
           <>
+            {resolvedId && <BrokerIdBadge id={resolvedId} showPrefix={false} variant="caption" />}
             <Chip
               size="small"
               label={broker?.broker_status || 'Unknown'}
@@ -289,6 +319,23 @@ export const BrokerPage: React.FC = () => {
         }
         actions={
           <>
+            {clusterBrokers.length > 1 && (
+              <FormControl size="small" sx={{ minWidth: 180 }}>
+                <InputLabel id="broker-switcher-label">Switch Broker</InputLabel>
+                <Select
+                  labelId="broker-switcher-label"
+                  label="Switch Broker"
+                  value={id || ''}
+                  onChange={(e) => navigate(`/brokers/${encodeURIComponent(e.target.value)}`)}
+                >
+                  {clusterBrokers.map((b) => (
+                    <MenuItem key={b.broker_id} value={b.broker_id}>
+                      Broker {formatShortId(b.broker_id)} ({b.broker_status || 'active'})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
             {canActivate && id && (
               <Button
                 variant="outlined"
@@ -300,15 +347,27 @@ export const BrokerPage: React.FC = () => {
               </Button>
             )}
             {id && (
-              <Button
-                variant="outlined"
-                color="warning"
-                startIcon={<MoveIcon />}
-                disabled={!canUnload}
-                onClick={() => openBrokerUnload(id)}
+              <Tooltip
+                title={
+                  canUnload
+                    ? 'Unload and drain broker'
+                    : !canMultiBrokerOps
+                      ? 'Requires at least 2 active brokers'
+                      : 'Unload requires Active broker state'
+                }
               >
-                Unload Broker
-              </Button>
+                <span>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<MoveIcon />}
+                    disabled={!canUnload}
+                    onClick={() => openBrokerUnload(id, metrics?.topics_owned)}
+                  >
+                    Unload Broker
+                  </Button>
+                </span>
+              </Tooltip>
             )}
           </>
         }
@@ -456,9 +515,7 @@ export const BrokerPage: React.FC = () => {
                     Messages In vs Out (msg/s)
                   </Typography>
                   {msgSeries.xData.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>
-                      No message rate samples recorded in this window yet.
-                    </Typography>
+                    <EmptyState title="No message samples yet" description="Waiting for telemetry samples in this time window." py={5} />
                   ) : (
                     <Box sx={{ width: '100%', height: 260 }}>
                       <LineChart
@@ -496,9 +553,7 @@ export const BrokerPage: React.FC = () => {
                     Bytes In vs Out (B/s)
                   </Typography>
                   {bytesSeries.xData.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>
-                      No byte rate samples recorded in this window yet.
-                    </Typography>
+                    <EmptyState title="No byte rate samples yet" description="Waiting for telemetry samples in this time window." py={5} />
                   ) : (
                     <Box sx={{ width: '100%', height: 260 }}>
                       <LineChart
@@ -536,9 +591,7 @@ export const BrokerPage: React.FC = () => {
                     Broker RPC Rate (req/s)
                   </Typography>
                   {rpcSeries.xData.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
-                      No RPC rate samples recorded in this window yet.
-                    </Typography>
+                    <EmptyState title="No RPC samples yet" description="RPC rate history will appear as client or admin traffic runs." py={4} />
                   ) : (
                     <Box sx={{ width: '100%', height: 230 }}>
                       <LineChart
@@ -573,24 +626,39 @@ export const BrokerPage: React.FC = () => {
               Create Topic
             </Button>
           </Box>
-          <Card variant="outlined">
-            <DataGrid<BrokerTopicRow>
-              rows={topicRows}
-              columns={topicColumns}
-              disableRowSelectionOnClick
-              onRowClick={(params: GridRowParams<BrokerTopicRow>) =>
-                navigate(`/topics/${encodeURIComponent(String(params.id))}`)
-              }
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              pageSizeOptions={[10, 25, 50]}
-              slots={{ toolbar: QuickToolbar }}
-              autoHeight
-              sx={{
-                border: 0,
-                '& .MuiDataGrid-row': { cursor: 'pointer' },
-              }}
-            />
-          </Card>
+          {topicRows.length === 0 ? (
+            <Card variant="outlined">
+              <EmptyState
+                icon={<TopicIcon />}
+                title="No Topics Assigned to This Broker"
+                description="Create a topic or rebalance existing topics onto this broker."
+                action={
+                  <Button variant="contained" startIcon={<AddIcon />} onClick={() => openCreateDialog()}>
+                    Create Topic
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <Card variant="outlined">
+              <DataGrid<BrokerTopicRow>
+                rows={topicRows}
+                columns={topicColumns}
+                disableRowSelectionOnClick
+                onRowClick={(params: GridRowParams<BrokerTopicRow>) =>
+                  navigate(`/topics/${encodeURIComponent(String(params.id))}`)
+                }
+                initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+                pageSizeOptions={[10, 25, 50]}
+                slots={{ toolbar: QuickToolbar }}
+                autoHeight
+                sx={{
+                  border: 0,
+                  '& .MuiDataGrid-row': { cursor: 'pointer' },
+                }}
+              />
+            </Card>
+          )}
         </Box>
       )}
 
@@ -656,9 +724,12 @@ export const BrokerPage: React.FC = () => {
                 }}
               >
                 {logEntries.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary" align="center" py={4}>
-                    No log entries match the current filter.
-                  </Typography>
+                  <EmptyState
+                    icon={<ReceiptLongIcon />}
+                    title="No Log Entries Match Filter"
+                    description="Try clearing the message filter or selecting ALL log levels."
+                    py={4}
+                  />
                 ) : (
                   logEntries.map((entry, idx) => (
                     <Box

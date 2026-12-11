@@ -17,11 +17,12 @@ export interface NamespacesResponse {
 const NAMESPACES_KEY = 'namespacesList';
 
 export const useNamespaces = () => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<NamespacesResponse>({
     queryKey: [NAMESPACES_KEY],
     queryFn: () => fetcher<NamespacesResponse>('/ui/v1/namespaces'),
-    refetchInterval: refreshIntervalMs === 0 ? false : Math.max(refreshIntervalMs, 10000),
-    staleTime: 5000,
+    refetchInterval:
+      effectiveRefreshIntervalMs === 0 ? false : effectiveRefreshIntervalMs === 1500 ? 1500 : Math.max(effectiveRefreshIntervalMs, 10000),
+    staleTime: 2500,
   });
 };

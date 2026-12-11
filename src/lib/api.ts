@@ -1,4 +1,16 @@
-export const GATEWAY_BASE_URL = import.meta.env.VITE_GATEWAY_BASE_URL || 'http://localhost:8080';
+declare global {
+  interface Window {
+    __DANUBE_CONFIG__?: {
+      VITE_GATEWAY_BASE_URL?: string;
+    };
+  }
+}
+
+const runtimeGatewayUrl =
+  typeof window !== 'undefined' ? window.__DANUBE_CONFIG__?.VITE_GATEWAY_BASE_URL?.trim() : '';
+
+export const GATEWAY_BASE_URL =
+  runtimeGatewayUrl || import.meta.env.VITE_GATEWAY_BASE_URL || 'http://localhost:8080';
 
 const TOKEN_STORAGE_KEY = 'danube_admin_token';
 

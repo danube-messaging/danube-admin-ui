@@ -11,11 +11,11 @@ export interface HealthStatus {
 }
 
 export const useHealth = () => {
-  const { refreshIntervalMs } = useRefresh();
+  const { effectiveRefreshIntervalMs } = useRefresh();
   return useQuery<HealthStatus>({
     queryKey: ['health'],
     queryFn: () => fetcher<HealthStatus>('/ui/v1/health'),
-    refetchInterval: refreshIntervalMs === 0 ? false : Math.max(refreshIntervalMs, 5000),
+    refetchInterval: effectiveRefreshIntervalMs === 0 ? false : Math.max(effectiveRefreshIntervalMs, 2000),
     retry: 1,
   });
 };

@@ -7,10 +7,14 @@ export const formatBytes = (bytes: number): string => {
 };
 
 export const formatRate = (value: number, unit = 'msg/s'): string => {
-  if (!value || value <= 0) return `0 ${unit}`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k ${unit}`;
-  if (value >= 10) return `${value.toFixed(1)} ${unit}`;
-  return `${value.toFixed(2)} ${unit}`;
+  if (!value || value <= 0) return unit ? `0 ${unit}` : '0';
+  const formatted =
+    value >= 1000
+      ? `${(value / 1000).toFixed(1)}k`
+      : value >= 10
+        ? value.toFixed(1)
+        : value.toFixed(2);
+  return unit ? `${formatted} ${unit}` : formatted;
 };
 
 export const formatCompactNumber = (num: number): string => {
@@ -30,3 +34,12 @@ export const formatTimestamp = (tsMs: number): string => {
   });
 };
 
+export const formatShortId = (id: string): string => {
+  if (!id) return '—';
+  if (id.length <= 12) return id;
+  return `${id.slice(0, 4)}…${id.slice(-4)}`;
+};
+
+export const formatBrokerLabel = (id: string): string => {
+  return `Broker ${formatShortId(id)}`;
+};

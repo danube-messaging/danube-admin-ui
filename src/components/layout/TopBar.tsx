@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AppBar,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -24,12 +25,14 @@ import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import KeyIcon from '@mui/icons-material/VpnKeyOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import { useThemeMode } from '../../app/themeMode';
 import { useRefresh, type RefreshIntervalOption } from '../../app/RefreshContext';
 import { clearAuthToken, getAuthToken, setAuthToken } from '../../lib/api';
 import { useToast } from '../common/ToastContext';
 import danubeLogo from '../../assets/danube.png';
 import { LiveIndicator } from '../common/LiveIndicator';
+import { QuickJumpDialog } from './QuickJumpDialog';
 
 interface TopBarProps {
   onMenuClick?: () => void;
@@ -37,12 +40,24 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
   const { mode, setMode } = useThemeMode();
-  const { refreshIntervalMs, setRefreshIntervalMs, refreshNow } = useRefresh();
+  const { refreshIntervalMs, isTransitioning, setRefreshIntervalMs, refreshNow } = useRefresh();
   const { showToast } = useToast();
 
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [tokenOpen, setTokenOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState(() => getAuthToken());
   const [hasToken, setHasToken] = useState(() => Boolean(getAuthToken()));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickJumpOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const resolvedMode = React.useMemo(() => {
     if (mode === 'system') {
@@ -93,7 +108,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
         sx={{
           zIndex: (t) => t.zIndex.drawer + 1,
           backgroundColor: 'background.paper',
-          backdropFilter: 'blur(12px)',
           color: 'text.primary',
           borderBottom: '1px solid',
           borderColor: 'divider',
@@ -138,7 +152,53 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
           <Box sx={{ flexGrow: 1 }} />
 
           <Stack direction="row" alignItems="center" gap={1}>
-            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+            <Tooltip title="Quick Jump (Ctrl+K / Cmd+K)">
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                startIcon={<SearchIcon fontSize="small" />}
+                onClick={() => setQuickJumpOpen(true)}
+                sx={{
+                  height: 30,
+                  px: 1.5,
+                  borderColor: 'divider',
+                  color: 'text.secondary',
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  display: { xs: 'none', sm: 'inline-flex' },
+                }}
+              >
+                Quick jump…{' '}
+                <Box
+                  component="kbd"
+                  sx={{
+                    ml: 1,
+                    px: 0.6,
+                    py: 0.1,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    fontSize: '0.68rem',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  ⌘K
+                </Box>
+              </Button>
+            </Tooltip>
+
+            {isTransitioning && (
+              <Chip
+                size="small"
+                color="warning"
+                variant="outlined"
+                label="Syncing…"
+                sx={{ height: 26, fontSize: '0.72rem' }}
+              />
+            )}
+
+            <Box sx={{ display: { xs: 'none', md: 'block' } }}>
               <LiveIndicator />
             </Box>
 
@@ -191,6 +251,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
           </Stack>
         </Toolbar>
       </AppBar>
+
+      <QuickJumpDialog open={quickJumpOpen} onClose={() => setQuickJumpOpen(false)} />
 
       <Dialog open={tokenOpen} onClose={() => setTokenOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Console Gateway Auth Token</DialogTitle>

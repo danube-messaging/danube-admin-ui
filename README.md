@@ -20,10 +20,10 @@ Web console for visualizing and operating [Danube Messaging](https://github.com/
 ## Local Development
 
 ```bash
-pnpm install
-pnpm run lint
-pnpm run build
-pnpm run dev
+npm ci
+npm run lint
+npm run build
+npm run dev
 ```
 
 Configure optional gateway URL via `.env`:
