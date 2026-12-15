@@ -68,8 +68,8 @@ export const SchemasPage: React.FC = () => {
         const type = params.row.schema_type.toLowerCase();
         let color: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'default' = 'default';
         if (type === 'avro') color = 'primary';
-        else if (type === 'protobuf') color = 'secondary';
-        else if (type === 'jsonschema' || type === 'json_schema') color = 'info';
+        else if (type === 'json_schema') color = 'info';
+        else if (type === 'number') color = 'secondary';
         else if (type === 'string') color = 'success';
         else if (type === 'bytes') color = 'warning';
 
@@ -181,8 +181,8 @@ export const SchemasPage: React.FC = () => {
           <EmptyState
             icon={<SchemaIcon />}
             title="No Registered Schemas"
-            description="Register Avro, JSON Schema, or Protobuf subjects via your producers or the danube CLI to enforce payload validation."
-            codeHint="danube schema register --subject orders --type json_schema --file schema.json"
+            description="Register JSON Schema, Avro, string, number or bytes subjects with the danube CLI or a client library, then bind them to topics to validate payloads."
+            codeHint="danube schema register orders --schema-type json_schema --file schema.json"
           />
         ) : (
           <Box sx={{ height: 500, width: '100%' }}>

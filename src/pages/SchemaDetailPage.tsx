@@ -82,11 +82,10 @@ export const SchemaDetailPage: React.FC = () => {
   if (activeVersionNum === latestSchema?.version && latestSchema?.schema_definition) {
     displayDefinition = latestSchema.schema_definition;
   } else {
-    // If it's an older version, we might not have its full definition in this call.
-    // The current gateway endpoint return `latest` schema definition.
-    // Let's explain to the user or if they select older versions we show fingerprint/metadata.
+    // The console endpoint returns the latest definition only. Every version is
+    // stored in full: point to the CLI for older ones.
     displayDefinition = activeVersionMeta
-      ? `Metadata & Fingerprint only for version v${activeVersionMeta.version}. Full definition is only stored for the latest version.\n\nFingerprint: ${activeVersionMeta.fingerprint}`
+      ? `The console shows the definition of the latest version only. Version v${activeVersionMeta.version} is stored in full; view it with:\n\n  danube schema get --subject ${subject} --version ${activeVersionMeta.version}\n\nFingerprint: ${activeVersionMeta.fingerprint}`
       : 'No version selected';
   }
 
@@ -405,7 +404,7 @@ export const SchemaDetailPage: React.FC = () => {
         <DialogTitle>Delete Schema Version</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Are you sure you want to delete version <strong>v{deleteVersionNum}</strong> of the subject <strong>{subject}</strong>? This action cannot be undone.
+            Delete version <strong>v{deleteVersionNum}</strong> of the subject <strong>{subject}</strong>? It is hidden from listings and from "latest", and new producers cannot use it. Messages already written with it stay decodable. The console cannot restore it.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
