@@ -13,7 +13,6 @@ import {
   DialogContentText,
   DialogTitle,
   Grid,
-  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -27,7 +26,6 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { BarChart } from '@mui/x-charts';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import SyncIcon from '@mui/icons-material/Sync';
@@ -49,6 +47,7 @@ import { useToast } from '../components/common/ToastContext';
 import { SkeletonClusterPage } from '../components/common/SkeletonLoader';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { PageHeader } from '../components/common/PageHeader';
+import { BalanceCard } from '../components/cluster/BalanceCard';
 import { BrokerCard } from '../components/cluster/BrokerCard';
 import { ClusterTopology } from '../components/cluster/ClusterTopology';
 import { BrokerIdBadge } from '../components/common/BrokerIdBadge';
@@ -65,7 +64,7 @@ export const ClusterPage: React.FC = () => {
   const { data: raft, isLoading: isRaftLoading, error: raftError } = useRaftStatus();
   const { openUnloadDialog, openActivateDialog, Dialogs } = useClusterActions();
   const raftActionMutation = useRaftAction();
-  const { data: balance, error: balanceError } = useClusterBalance();
+  const { data: balance } = useClusterBalance();
   const rebalanceMutation = useTriggerRebalance();
 
   const [brokerView, setBrokerView] = useState<'cards' | 'table'>('cards');
@@ -291,13 +290,7 @@ export const ClusterPage: React.FC = () => {
                 {balance ? balance.coefficient_of_variation.toFixed(3) : '—'}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {balance
-                  ? balance.coefficient_of_variation < 0.15
-                    ? 'Well balanced'
-                    : balance.coefficient_of_variation < 0.4
-                      ? 'Moderately imbalanced'
-                      : 'Needs rebalancing'
-                  : 'Loading balance stats…'}
+                {balance ? (balance.balanced ? 'Balanced' : 'Not balanced') : 'Loading balance stats…'}
               </Typography>
             </CardContent>
           </Card>
@@ -317,95 +310,7 @@ export const ClusterPage: React.FC = () => {
         </Grid>
 
         <Grid size={{ xs: 12, lg: 4 }}>
-          <Card variant="outlined" sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 2.5, height: '100%', display: 'flex', flexDirection: 'column', '&:last-child': { pb: 2.5 } }}>
-              <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} mb={2}>
-                <Stack direction="row" alignItems="center" gap={1}>
-                  <EqualizerIcon color="primary" />
-                  <Typography variant="h6" fontWeight={700}>
-                    Workload Balance
-                  </Typography>
-                </Stack>
-                {balance && (
-                  <Chip
-                    label={
-                      balance.coefficient_of_variation < 0.15
-                        ? 'Balanced'
-                        : balance.coefficient_of_variation < 0.4
-                          ? 'Moderate'
-                          : 'Imbalanced'
-                    }
-                    color={
-                      balance.coefficient_of_variation < 0.15
-                        ? 'success'
-                        : balance.coefficient_of_variation < 0.4
-                          ? 'warning'
-                          : 'error'
-                    }
-                    size="small"
-                    variant="outlined"
-                  />
-                )}
-              </Stack>
-
-              {balanceError ? (
-                <Alert severity="error">{balanceError.message}</Alert>
-              ) : !balance ? (
-                <Box sx={{ py: 5, textAlign: 'center', flexGrow: 1 }}>
-                  <CircularProgress size={26} />
-                </Box>
-              ) : (
-                <Stack spacing={1.5} sx={{ flexGrow: 1 }}>
-                  <Box>
-                    <LinearProgress
-                      variant="determinate"
-                      value={Math.min(100, balance.coefficient_of_variation * 100)}
-                      color={
-                        balance.coefficient_of_variation < 0.15
-                          ? 'success'
-                          : balance.coefficient_of_variation < 0.4
-                            ? 'warning'
-                            : 'error'
-                      }
-                      sx={{ height: 6, borderRadius: 3, bgcolor: 'action.hover' }}
-                    />
-                    <Stack direction="row" justifyContent="space-between" mt={0.75}>
-                      <Typography variant="caption" color="text.secondary">
-                        Strategy: <strong>{balance.assignment_strategy || 'Balanced'}</strong>
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        Min/Max: <strong>{balance.min_load.toFixed(2)}/{balance.max_load.toFixed(2)}</strong>
-                      </Typography>
-                    </Stack>
-                  </Box>
-
-                  {balance.brokers.length > 0 ? (
-                    <Box sx={{ width: '100%', height: 185, mt: 0.5 }}>
-                      <BarChart
-                        xAxis={[
-                          {
-                            scaleType: 'band',
-                            data: balance.brokers.map((b) => formatShortId(b.broker_id)),
-                          },
-                        ]}
-                        series={[
-                          {
-                            data: balance.brokers.map((b) => b.topic_count),
-                            label: 'Topics',
-                            color: 'var(--danube-palette-primary-main)',
-                          },
-                        ]}
-                        height={180}
-                        margin={{ top: 12, right: 12, bottom: 26, left: 32 }}
-                      />
-                    </Box>
-                  ) : (
-                    <EmptyState title="No load data" py={3} />
-                  )}
-                </Stack>
-              )}
-            </CardContent>
-          </Card>
+          <BalanceCard />
         </Grid>
       </Grid>
 
@@ -637,7 +542,7 @@ export const ClusterPage: React.FC = () => {
             Promote node <strong>{promoteId ? formatShortId(promoteId) : ''}</strong> from Learner to Voter?
           </DialogContentText>
           <DialogContentText mt={1.5} variant="body2" color="text.secondary">
-            The node starts in the <strong>drained</strong> state and requires activation before accepting topics.
+            It then votes in leader elections. This does not change which topics it serves.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

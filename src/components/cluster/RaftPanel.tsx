@@ -286,7 +286,7 @@ export const RaftPanel: React.FC<RaftPanelProps> = ({ brokers }) => {
           for cluster membership workflows:
         </Typography>
         <Box component="ul" sx={{ pl: 2.5, mt: 1, mb: 0, fontSize: '0.875rem', lineHeight: 1.5 }}>
-          <li>promoted nodes start in a <strong>drained</strong> state and must be manually activated/enabled</li>
+          <li>promotion only changes who votes: a learner already serves topics</li>
           <li>removed nodes must be clean started to rejoin</li>
         </Box>
       </Alert>
@@ -369,7 +369,7 @@ export const RaftPanel: React.FC<RaftPanelProps> = ({ brokers }) => {
             Are you sure you want to promote node <strong style={{ fontFamily: 'monospace' }}>{promoteId}</strong> from Learner to Voter?
           </DialogContentText>
           <DialogContentText mt={1.5} variant="body2" color="text.secondary">
-            Promoting a node adds it to the voting quorum. The load manager registers it in the <strong>drained</strong> state, and it will require manual activation to begin accepting topic allocations.
+            Promoting a node adds it to the voting quorum. This does not change which topics it serves.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

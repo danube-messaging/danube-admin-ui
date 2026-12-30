@@ -5,7 +5,6 @@ import {
   Button,
   Chip,
   CircularProgress,
-  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -15,8 +14,6 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import MoveIcon from '@mui/icons-material/DriveFileMoveOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,14 +25,6 @@ import { BrokerIdBadge } from '../../components/common/BrokerIdBadge';
 export interface UseClusterActionsOptions {
   invalidateKeys?: Array<readonly unknown[]>;
 }
-
-type UnloadForm = {
-  max_parallel: string;
-  namespaces_include: string;
-  namespaces_exclude: string;
-  timeout_seconds: string;
-  reason: string;
-};
 
 type UnloadStats = {
   started?: string;
@@ -68,7 +57,6 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
   } | null>(null);
   const [openActivate, setOpenActivate] = React.useState<{ open: boolean; broker_id: string } | null>(null);
 
-  const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [isUnloading, setIsUnloading] = React.useState(false);
   const [isActivating, setIsActivating] = React.useState(false);
   const [dryRunResult, setDryRunResult] = React.useState<{
@@ -76,13 +64,7 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
     parsed: UnloadStats | null;
   } | null>(null);
 
-  const [form, setForm] = React.useState<UnloadForm>({
-    max_parallel: '',
-    namespaces_include: '',
-    namespaces_exclude: '',
-    timeout_seconds: '60',
-    reason: 'admin_activate',
-  });
+  const [reason, setReason] = React.useState('admin_activate');
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['clusterPage'] });
@@ -97,45 +79,17 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
     if (isUnloading) return;
     setOpenUnload(null);
     setDryRunResult(null);
-    setShowAdvanced(false);
   };
 
   const executeUnload = async (dryRun: boolean) => {
     if (!openUnload?.broker_id) return;
     setIsUnloading(true);
     try {
-      const body: {
-        action: 'unload';
-        broker_id: string;
-        max_parallel?: number;
-        namespaces_include?: string[];
-        namespaces_exclude?: string[];
-        dry_run?: boolean;
-        timeout_seconds?: number;
-      } = {
+      const resp = await postJson<{ success: boolean; message: string }>('/ui/v1/cluster/actions', {
         action: 'unload',
         broker_id: openUnload.broker_id,
-      };
-      if (form.max_parallel) body.max_parallel = Number(form.max_parallel);
-      if (form.namespaces_include.trim()) {
-        body.namespaces_include = form.namespaces_include
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-      if (form.namespaces_exclude.trim()) {
-        body.namespaces_exclude = form.namespaces_exclude
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-      if (dryRun) body.dry_run = true;
-      if (form.timeout_seconds) body.timeout_seconds = Number(form.timeout_seconds);
-
-      const resp = await postJson<{ success: boolean; message: string }>(
-        '/ui/v1/cluster/actions',
-        body
-      );
+        dry_run: dryRun,
+      });
 
       if (dryRun) {
         setDryRunResult({
@@ -147,7 +101,6 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
         showToast('Broker unload initiated — monitoring draining transition', 'success');
         setOpenUnload(null);
         setDryRunResult(null);
-        setShowAdvanced(false);
         boostPolling(15000);
         await invalidate();
       }
@@ -197,7 +150,8 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
           </Box>
 
           <Typography variant="body2" color="text.secondary">
-            Marks the broker as draining and migrates its topics to other active brokers before entering the drained state.
+            Moves all topics to the other active brokers. The broker gets no topics until you activate it, also
+            after a restart.
           </Typography>
 
           {dryRunResult && (
@@ -227,56 +181,6 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
               )}
             </Alert>
           )}
-
-          <Box>
-            <Button
-              size="small"
-              color="inherit"
-              endIcon={showAdvanced ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-              onClick={() => setShowAdvanced((v) => !v)}
-              sx={{ px: 0.5 }}
-            >
-              {showAdvanced ? 'Hide Advanced Options' : 'Advanced Options'}
-            </Button>
-            <Collapse in={showAdvanced}>
-              <Stack spacing={1.75} pt={1.5}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
-                  <TextField
-                    label="Max Parallel (optional)"
-                    type="number"
-                    size="small"
-                    slotProps={{ htmlInput: { min: 1 } }}
-                    value={form.max_parallel}
-                    onChange={(e) => setForm((s) => ({ ...s, max_parallel: e.target.value }))}
-                    fullWidth
-                  />
-                  <TextField
-                    label="Timeout Seconds"
-                    type="number"
-                    size="small"
-                    slotProps={{ htmlInput: { min: 1 } }}
-                    value={form.timeout_seconds}
-                    onChange={(e) => setForm((s) => ({ ...s, timeout_seconds: e.target.value }))}
-                    fullWidth
-                  />
-                </Stack>
-                <TextField
-                  label="Namespaces Include (comma separated)"
-                  size="small"
-                  value={form.namespaces_include}
-                  onChange={(e) => setForm((s) => ({ ...s, namespaces_include: e.target.value }))}
-                  fullWidth
-                />
-                <TextField
-                  label="Namespaces Exclude (comma separated)"
-                  size="small"
-                  value={form.namespaces_exclude}
-                  onChange={(e) => setForm((s) => ({ ...s, namespaces_exclude: e.target.value }))}
-                  fullWidth
-                />
-              </Stack>
-            </Collapse>
-          </Box>
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
@@ -343,8 +247,8 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
           <TextField
             label="Audit Reason"
             size="small"
-            value={form.reason}
-            onChange={(e) => setForm((s) => ({ ...s, reason: e.target.value }))}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
             fullWidth
           />
         </Stack>
@@ -365,7 +269,7 @@ export const useClusterActions = (options?: UseClusterActionsOptions) => {
               await postJson<{ success: boolean; message: string }>('/ui/v1/cluster/actions', {
                 action: 'activate',
                 broker_id: openActivate.broker_id,
-                reason: form.reason || 'admin_activate',
+                reason: reason || 'admin_activate',
               });
               showToast('Broker activated — now accepting topic assignments', 'success');
               setOpenActivate(null);
