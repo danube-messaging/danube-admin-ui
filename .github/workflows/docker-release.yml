@@ -131,7 +131,7 @@ jobs:
 
           Image: ghcr.io/${{ github.repository_owner }}/danube-admin-ui:${{ github.ref_name }} (multi-arch)
 
-          Designed for Danube `v0.19+` (`danube console` backend). `VITE_GATEWAY_BASE_URL` is applied at container startup via `/config.js`.
+          Designed for Danube `v0.23+` (`danube console` backend). `VITE_GATEWAY_BASE_URL` is applied at container startup via `/config.js`.
 
           ### Run with Docker
 
