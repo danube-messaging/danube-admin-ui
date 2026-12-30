@@ -26,14 +26,18 @@ export interface ProposedMove {
   from_broker: string;
   to_broker: string;
   estimated_load: number;
-  reason: string;
 }
 
 export interface RebalanceResponse {
-  success: boolean;
-  moves_executed: number;
+  /** The plan runs in the background. */
+  started: boolean;
   proposed_moves: ProposedMove[];
-  error_message: string;
+  message: string;
+  /** What the plan cannot solve or leaves out. */
+  warnings: string[];
+  /** Coefficient of variation now, and expected after the plan. */
+  variation_before: number;
+  variation_after: number;
 }
 
 export interface RebalanceRequest {

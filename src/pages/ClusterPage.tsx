@@ -141,19 +141,15 @@ export const ClusterPage: React.FC = () => {
         onSuccess: (res) => {
           setRebalanceResult(res);
           setRebalanceMode(dryRun ? 'dry_run' : 'executed');
-          if (res.success) {
-            if (!dryRun) {
-              boostPolling(15000);
-            }
-            showToast(
-              dryRun
-                ? `Preview calculated: ${res.proposed_moves.length} proposed move(s)`
-                : `Rebalance executed: ${res.moves_executed} topic move(s)`,
-              dryRun ? 'info' : 'success'
-            );
-          } else {
-            showToast(`Rebalance failed: ${res.error_message}`, 'error');
+          if (res.started) {
+            boostPolling(15000);
           }
+          showToast(
+            res.proposed_moves.length > 0
+              ? `${res.message}: ${res.proposed_moves.length} topic move(s)`
+              : res.message,
+            res.started ? 'success' : 'info'
+          );
         },
         onError: (err) => {
           showToast(`Error during rebalancing: ${err.message}`, 'error');
@@ -378,7 +374,7 @@ export const ClusterPage: React.FC = () => {
                         Strategy: <strong>{balance.assignment_strategy || 'Balanced'}</strong>
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Min/Max: <strong>{balance.min_load}/{balance.max_load}</strong>
+                        Min/Max: <strong>{balance.min_load.toFixed(2)}/{balance.max_load.toFixed(2)}</strong>
                       </Typography>
                     </Stack>
                   </Box>
@@ -722,17 +718,18 @@ export const ClusterPage: React.FC = () => {
             </Stack>
           ) : (
             <Box mt={0.5}>
-              {rebalanceResult?.success ? (
-                <Alert severity={rebalanceMode === 'dry_run' ? 'info' : 'success'} sx={{ mb: 2 }}>
-                  {rebalanceMode === 'dry_run'
-                    ? `Dry run preview: ${rebalanceResult.proposed_moves.length} move(s) proposed.`
-                    : `Rebalance executed: ${rebalanceResult.moves_executed} move(s) completed.`}
-                </Alert>
-              ) : (
-                <Alert severity="error" sx={{ mb: 2 }}>
-                  Rebalance failed: {rebalanceResult?.error_message || 'Unknown error'}
+              {rebalanceResult && rebalanceResult.proposed_moves.length > 0 && (
+                <Alert severity={rebalanceResult.started ? 'success' : 'info'} sx={{ mb: 2 }}>
+                  {`${rebalanceResult.message}: ${rebalanceResult.proposed_moves.length} move(s). ` +
+                    `Load variation ${(rebalanceResult.variation_before * 100).toFixed(1)}% now, ` +
+                    `${(rebalanceResult.variation_after * 100).toFixed(1)}% after.`}
                 </Alert>
               )}
+              {rebalanceResult?.warnings.map((warning) => (
+                <Alert key={warning} severity="warning" sx={{ mb: 2 }}>
+                  {warning}
+                </Alert>
+              ))}
 
               {rebalanceResult && rebalanceResult.proposed_moves.length > 0 ? (
                 <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', maxHeight: 280 }}>
@@ -743,7 +740,6 @@ export const ClusterPage: React.FC = () => {
                         <TableCell>From Broker</TableCell>
                         <TableCell>To Broker</TableCell>
                         <TableCell align="right">Est. Load</TableCell>
-                        <TableCell>Reason</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -752,8 +748,7 @@ export const ClusterPage: React.FC = () => {
                           <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{move.topic_name}</TableCell>
                           <TableCell sx={{ fontFamily: 'monospace' }}>{formatShortId(move.from_broker)}</TableCell>
                           <TableCell sx={{ fontFamily: 'monospace' }}>{formatShortId(move.to_broker)}</TableCell>
-                          <TableCell align="right">{move.estimated_load.toFixed(1)}</TableCell>
-                          <TableCell sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>{move.reason}</TableCell>
+                          <TableCell align="right">{move.estimated_load.toFixed(2)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -761,8 +756,8 @@ export const ClusterPage: React.FC = () => {
                 </TableContainer>
               ) : (
                 <EmptyState
-                  title="Cluster Already Balanced"
-                  description="No beneficial topic moves were proposed by the Load Manager."
+                  title="No Topics to Move"
+                  description={rebalanceResult?.message ?? ''}
                   py={3}
                 />
               )}
